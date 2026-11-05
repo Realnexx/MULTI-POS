@@ -5,12 +5,13 @@ RecipeInventory::query("INSERT IGNORE INTO role_permissions(role_id,permission_i
 $_SESSION['user']=['id'=>2,'branch_id'=>1];
 $_SERVER['HTTP_HOST']='store.example';$_SERVER['HTTPS']='on';
 $pmInput=['mode'=>'test','enabled'=>'1','public_key'=>'pk_test_examplePublic1234','secret_key'=>'sk_test_exampleSecret1234','action'=>'sync'];
-$pmHook=null;$pmMethods=['card','gcash','qrph'];$pmResources=[];$pmCalls=[];$pmCreates=[];$pmTimeout=false;$pmNetworkDown=false;$pmSequence=0;
-PayMongo::$transport=function($method,$path,$secret,$payload,$key)use(&$pmHook,&$pmMethods,&$pmResources,&$pmCalls,&$pmCreates,&$pmTimeout,&$pmNetworkDown,&$pmSequence){
-    $pmCalls[]=[$method,$path];
+$pmHook=null;$pmMethods=['card','gcash','qrph'];$pmResources=[];$pmCalls=[];$pmCredentialCalls=[];$pmCreates=[];$pmTimeout=false;$pmNetworkDown=false;$pmSequence=0;
+PayMongo::$transport=function($method,$path,$secret,$payload,$key)use(&$pmHook,&$pmMethods,&$pmResources,&$pmCalls,&$pmCredentialCalls,&$pmCreates,&$pmTimeout,&$pmNetworkDown,&$pmSequence){
+    $pmCalls[]=[$method,$path];$pmCredentialCalls[]=[$path,$secret];
     if($pmNetworkDown)throw new PayMongoApiException('Simulated outage');
     if($path==='/v1/merchants/capabilities/payment_methods')return ['data'=>['attributes'=>['payment_methods'=>$pmMethods]]];
     if($path==='/v1/webhooks' && $method==='GET')return ['data'=>$pmHook?[$pmHook]:[]];
+    if($method==='PUT' && strpos($path,'/v1/webhooks/')===0){$pmHook['attributes']['events']=$payload['data']['attributes']['events'];return ['data'=>$pmHook];}
     if($path==='/v1/webhooks'){$pmHook=['id'=>'hook_TestWebhook','attributes'=>['secret_key'=>'whsk_TestSigning1234','status'=>'enabled','livemode'=>false,'url'=>'https://store.example/pos/ajax/paymongo_webhook.php','events'=>['checkout_session.payment.paid']]];return ['data'=>$pmHook];}
     if($method==='POST' && $path==='/v2/checkout_sessions'){
         $pmCreates[]=[$key,$payload,$secret];if($pmTimeout){$pmTimeout=false;throw new PayMongoApiException('Simulated timeout');}
@@ -26,7 +27,7 @@ $pmSummary=PayMongo::summary();$pmStored=RecipeInventory::rows('SELECT * FROM pa
 check($pmSummary['enabled'] && count($pmSummary['methods'])===3,'PayMongo enable checks credentials, connects webhook and inserts discovered methods');
 check(strpos($pmStored['secret_cipher'],$pmInput['secret_key'])===false && strpos(json_encode($pmSummary),$pmInput['secret_key'])===false && $pmSummary['has_webhook'],'gateway secrets are encrypted and never returned in settings summary');
 reject(function()use($pmInput){$bad=$pmInput;$bad['public_key']='pk_live_examplePublic1234';PayMongo::save($bad,2);},'PayMongo rejects mismatched test and live keys');
-$_SERVER['HTTPS']='off';$callsBefore=count($pmCalls);try{$localNotice=PayMongo::save($pmInput,2);check(!PayMongo::summary()['enabled']&&count(PayMongo::summary()['methods'])===3&&strpos($localNotice,'remain disabled')!==false,'HTTP setup saves keys and synchronizes methods while deferring checkout activation');check(count(array_filter(array_slice($pmCalls,$callsBefore),function($call){return strpos($call[1],'/webhooks')!==false;}))===0,'HTTP configuration does not register an unreachable webhook');}finally{$_SERVER['HTTPS']='on';}
+$_SERVER['HTTPS']='off';$callsBefore=count($pmCalls);try{$localNotice=PayMongo::save($pmInput,2);check(PayMongo::summary()['enabled']&&count(PayMongo::summary()['methods'])===3&&strpos($localNotice,'Test payments enabled over HTTP')!==false,'HTTP enables test payments while explaining polling and webhook requirements');check(count(array_filter(array_slice($pmCalls,$callsBefore),function($call){return strpos($call[1],'/webhooks')!==false;}))===0,'HTTP configuration does not register an unreachable webhook');}finally{$_SERVER['HTTPS']='on';}
 $pmMethods=['card'];PayMongo::save($pmInput,2);
 check(count(array_filter($pmCalls,static function($call){return $call[0]==='POST' && $call[1]==='/v1/webhooks';}))===1,'saving enabled settings reuses an existing matching webhook');
 check((int)RecipeInventory::rows("SELECT available FROM paymongo_methods WHERE mode='test' AND code='gcash'")[0]['available']===0,'sync disables removed capabilities without deleting payment-method history');
@@ -83,7 +84,13 @@ $pmStaleOrder=$pmNewOrder();$pmTimeout=true;reject(function()use($pmStaleOrder){
 RecipeInventory::query("UPDATE paymongo_payments SET created_at=DATE_SUB(NOW(),INTERVAL 2 DAY) WHERE order_id=?",'i',[$pmStaleOrder['id']]);
 reject(function()use($pmStaleOrder){PayMongo::checkout($pmStaleOrder['tracking_number'],1);},'uncertain creation is not retried after provider idempotency window');
 $_SESSION['user']=['id'=>2,'branch_id'=>1];
-reject(function()use($pmInput){$changed=$pmInput;$changed['secret_key']='sk_test_rotatedSecret1234';PayMongo::save($changed,2);},'payment keys cannot be switched while an uncertain checkout is outstanding');
+$beforeRotation=RecipeInventory::rows('SELECT * FROM paymongo_payments WHERE order_id=?','i',[$pmStaleOrder['id']])[0];
+$changed=$pmInput;$changed['secret_key']='sk_test_rotatedSecret1234';PayMongo::save($changed,2);
+check(PayMongo::decrypt(RecipeInventory::rows('SELECT secret_cipher FROM paymongo_config WHERE id=1')[0]['secret_cipher'])===$changed['secret_key'],'new payment credentials can be saved while an old uncertain checkout remains protected');
+$afterRotation=RecipeInventory::rows('SELECT * FROM paymongo_payments WHERE id=?','i',[$beforeRotation['id']])[0];
+check($afterRotation['state']==='creating' && $afterRotation['active_order_id']===$beforeRotation['active_order_id'] && $afterRotation['secret_cipher']===$beforeRotation['secret_cipher'] && $afterRotation['webhook_cipher']===$beforeRotation['webhook_cipher'],'credential rotation never deletes old payment attempts, releases their orders, or overwrites their credentials');
+PayMongo::verify($pmFresh['session_id']);
+check(end($pmCredentialCalls)[1]===$pmInput['secret_key'],'old provider sessions are still verified with their original secret after settings change');
 PayMongo::save(['action'=>'disable'],2);$_SESSION['user']=['id'=>1,'branch_id'=>1];reject(function()use($pmNewOrder){$o=$pmNewOrder();PayMongo::checkout($o['tracking_number'],1);},'disabled gateway rejects new online checkouts');
 PayMongo::$transport=null;$_SESSION['user']=['id'=>1,'branch_id'=>1];
 

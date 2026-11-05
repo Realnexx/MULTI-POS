@@ -34,3 +34,11 @@ document.addEventListener('DOMContentLoaded', function () {
     list.addEventListener('change',onProductInput);
     addLine();
 });
+
+;(() => {
+ const page=document.querySelector('.purchase-page');if(!page)return;
+ const label=()=>page.querySelectorAll('.purchase-table').forEach(table=>{
+  const headers=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+  table.querySelectorAll('tbody tr').forEach(row=>[...row.cells].forEach((cell,i)=>{const text=cell.colSpan>1?'':headers[i]||'';if(cell.getAttribute('data-label')!==text)cell.setAttribute('data-label',text);}));
+ });label();new MutationObserver(label).observe(page,{childList:true,subtree:true});
+})();

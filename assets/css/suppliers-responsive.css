@@ -34,3 +34,15 @@
  .suppliers-page .supplier-form-footer .btn {flex:0 1 auto;min-height:44px;}
 }
 @media(max-width:767px) and (prefers-reduced-motion:reduce){.suppliers-page .supplier-modal.fade .modal-dialog {transition:none;}}
+
+
+.workspace-mobile-back{display:none}
+@media screen and (max-width:1199px){
+ #main-wrapper.history-mobile-focus .app-header,#main-wrapper.history-mobile-focus .admin-bottom-nav{display:none!important}
+ #main-wrapper.history-mobile-focus .body-wrapper{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+ #main-wrapper.history-mobile-focus[data-layout=vertical][data-header-position=fixed] .body-wrapper .body-wrapper-inner>.container-fluid{padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+ #main-wrapper.history-mobile-focus .admin-more-page{inset:0!important}
+ .workspace-mobile-back{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:7px;min-height:44px;padding:8px 12px;margin-bottom:12px;border:1px solid #d9e6ee;background:#fff;border-radius:10px;color:#38758e;font-size:12px;font-weight:650}
+ .workspace-mobile-back:focus-visible{outline:3px solid #7fc7d6;outline-offset:3px}
+}
+@media screen and (max-width:1199px){.suppliers-page .purchase-heading{gap:12px;margin-bottom:16px}.suppliers-page .purchase-heading h1{font-size:24px}.suppliers-page .purchase-heading p{font-size:12px;line-height:1.6}.suppliers-page .purchase-card{padding:16px;margin-bottom:14px}.suppliers-page .purchase-grid{gap:12px}.suppliers-page .btn{min-height:44px;font-size:12px}.suppliers-page .purchase-nav{padding:9px 12px}.suppliers-page .purchase-controls{gap:10px}}@media screen and (max-width:650px){.suppliers-page .purchase-heading h1{font-size:22px}.suppliers-page .purchase-card{padding:14px}.suppliers-page .purchase-heading nav{width:100%}.suppliers-page .purchase-heading nav .btn{flex:1;padding:9px;font-size:11px}}

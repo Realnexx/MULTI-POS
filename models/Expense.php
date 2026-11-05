@@ -1,6 +1,8 @@
 <?php
 class Expense {
     public static function get_all_filtered($branch_id = null, $start_date = null, $end_date = null) {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT e.*, b.name as branch_name 
                 FROM expenses e 
@@ -79,6 +81,8 @@ class Expense {
 
     public static function get_dt_expenses($start, $length, $search, $order_col, $order_dir, $branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $order_dir = strtoupper((string)$order_dir) === 'ASC' ? 'ASC' : 'DESC';
         $sql = "SELECT e.*, b.name as branch_name 
@@ -121,6 +125,8 @@ class Expense {
 
     public static function count_dt_expenses_filtered($search, $branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT COUNT(*) as count 
                 FROM expenses e 
@@ -155,6 +161,8 @@ class Expense {
 
     public static function get_total_expenses_count($branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT COUNT(*) as count FROM expenses e WHERE 1=1";
         if ($branch_id !== null) {
@@ -173,6 +181,8 @@ class Expense {
     }
 
     public static function get_stats($branch_id = null, $start_date = null, $end_date = null) {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $stats = [
             'total_this_month' => 0,

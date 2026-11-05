@@ -681,6 +681,7 @@ ob_start();
 
 <!-- Main Categories Container -->
 <div class="categories-page">
+<button type="button" class="categories-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
     <!-- Header Section -->
     <div class="cat-page-header d-flex align-items-center justify-content-between flex-wrap gap-3">

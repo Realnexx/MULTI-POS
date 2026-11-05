@@ -7,7 +7,8 @@ $users = $users ?? [];
 
 ob_start();
 ?>
-<section id="activity-logs-page">
+<link rel="stylesheet" href="<?= url('assets/css/activity-logs-mobile.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/activity-logs-mobile.css') ?>">
+<section id="activity-logs-page"><button type="button" class="activity-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
 <!-- Tailwind CSS CDN (matching POS history) -->
 <script src="https://cdn.tailwindcss.com"></script>
@@ -143,7 +144,7 @@ ob_start();
 <div class="container-fluid px-4 py-4" style="background: radial-gradient(circle at top right, rgba(182, 14, 61, 0.03), transparent 300px), radial-gradient(circle at bottom left, rgba(132, 41, 200, 0.03), transparent 300px);">
     
     <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between mb-4" data-aos="fade-down" data-aos-duration="600">
+    <div class="activity-page-heading d-flex align-items-center justify-content-between mb-4" data-aos="fade-down" data-aos-duration="600">
         <div>
             <h4 class="fw-bold outfit-font text-dark mb-1">System Activity Logs</h4>
             <p class="small text-muted mb-2">Event times shown in Philippine time (UTC+8).</p>
@@ -291,6 +292,7 @@ ob_start();
     $(document).ready(function() {
         // Initialize DataTable with same UX/UI patterns as POS history
         const table = $('#activity-table').DataTable({
+            createdRow:function(row){['User','Action','Description','IP address','Timestamp'].forEach((label,i)=>{if(row.cells[i])row.cells[i].setAttribute('data-label',label);});},
             processing: true,
             serverSide: true,
             ajax: {

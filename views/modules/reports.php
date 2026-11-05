@@ -404,27 +404,285 @@ ob_start();
 .rpt-tab-btn:focus-visible { outline:3px solid #64cfe0; outline-offset:3px; }
 @media(max-width:575px) { .rpt-tabs-bar { display:flex; width:100%; } .rpt-tab-btn { flex:1; justify-content:center; padding:8px; } }
 @media(prefers-reduced-motion:reduce) { .rpt-kpi-card,.rpt-tab-btn { transition:none; } }
+
+/* ── Top-Right Filter + Print Actions & Mobile Filter Modal ── */
+.rpt-page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "badge actions"
+    "main  actions";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 4px;
+  margin-top: 0.25rem;
+  margin-bottom: 1.5rem;
+}
+.rpt-header-badge-wrap {
+  grid-area: badge;
+  justify-self: start;
+}
+.rpt-header-main {
+  grid-area: main;
+  min-width: 0;
+}
+.rpt-top-actions {
+  grid-area: actions;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.rpt-badge-pill {
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+.btn-rpt-filter,
+.btn-rpt-print {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+  transition: all 0.18s ease !important;
+}
+.btn-rpt-filter {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.btn-rpt-filter:hover,
+.btn-rpt-filter:focus {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.btn-rpt-filter iconify-icon {
+  font-size: 1rem;
+  color: #3563e9;
+}
+.rpt-filter-active-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.rpt-active-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rpt-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.rpt-active-chip iconify-icon {
+  color: #3563e9;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+/* Filter Modal (Bottom Sheet on Mobile & Small Screens) */
+.rpt-filter-modal .modal-content {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+.rpt-filter-modal .modal-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #edf2f7;
+  background: #ffffff;
+}
+.rpt-filter-modal .modal-body {
+  padding: 18px 20px;
+  background: #ffffff;
+}
+.rpt-filter-modal .modal-footer {
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #edf2f7;
+  background: #f8fafc;
+  display: flex;
+  gap: 10px;
+}
+.rpt-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rpt-preset-pill {
+  border: 1px solid #dce5f0;
+  background: #f8faff;
+  color: #475569;
+  border-radius: 10px;
+  padding: 8px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.rpt-preset-pill:hover {
+  background: #eef4ff;
+  color: #2a3547;
+}
+.rpt-preset-pill.active {
+  background: #eef2ff;
+  border-color: #5d87ff;
+  color: #456ed9;
+  box-shadow: 0 2px 6px rgba(93, 135, 255, 0.14);
+}
+
+@media (max-width: 991.98px) {
+  .rpt-page-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "badge actions"
+      "main  main";
+    align-items: center;
+    row-gap: 10px;
+    margin-bottom: 1.15rem;
+  }
+  .rpt-badge-pill {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    margin-bottom: 0;
+  }
+  .rpt-page-title {
+    font-size: 1.35rem;
+    line-height: 1.2;
+    margin-bottom: 3px;
+  }
+  .rpt-page-subtitle {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .btn-rpt-filter,
+  .btn-rpt-print {
+    height: 35px !important;
+    min-height: 35px !important;
+    padding: 0 12px !important;
+    font-size: 0.75rem !important;
+  }
+  .btn-rpt-print .print-label-full {
+    display: none;
+  }
+  .btn-rpt-print .print-label-short {
+    display: inline !important;
+  }
+}
+@media (max-width: 767.98px) {
+  .rpt-filter-modal .modal-dialog {
+    position: fixed;
+    inset: auto 0 0 0;
+    margin: 0 !important;
+    width: 100%;
+    max-width: none;
+  }
+  .rpt-filter-modal .modal-content {
+    border-radius: 22px 22px 0 0;
+    max-height: 88dvh;
+  }
+  .rpt-filter-modal.fade .modal-dialog {
+    transform: translateY(100%);
+    transition: transform 0.24s cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  .rpt-filter-modal.show .modal-dialog {
+    transform: translateY(0);
+  }
+}
+
+  /* Keep DataTables paging/filtering, while presenting each record as a card. */
+  @media screen and (max-width:991px){
+    #sales-pane .table-responsive,#logs-pane .table-responsive{overflow:visible}
+    #salesTable,#logsTable{display:block;width:100%!important;min-width:0;table-layout:auto}
+    #salesTable thead,#logsTable thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    #salesTable tbody,#logsTable tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%}
+    #salesTable tbody tr,#logsTable tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:16px;border:1px solid #dfe9f1;border-radius:14px;background:#fff;box-shadow:0 3px 12px #23426006;min-width:0;align-content:start}
+    #salesTable tbody td,#logsTable tbody td{display:block;width:auto!important;min-width:0;border:0;padding:0!important;text-align:left!important;background:transparent!important;font-size:12px;overflow-wrap:anywhere}
+    #salesTable tbody td:before,#logsTable tbody td:before{content:attr(data-label);display:block;font-size:10px;font-weight:500;color:#859baa;margin-bottom:5px;line-height:1.4}
+    #salesTable tbody td:first-child,#logsTable tbody td:first-child{grid-column:1/-1;border-bottom:1px solid #edf2f6;padding-bottom:10px!important}
+    #salesTable tbody td:nth-child(3),#logsTable tbody td:nth-child(6){grid-column:1/-1}
+    #salesTable tbody .text-truncate,#logsTable tbody .text-truncate{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%!important}
+    #salesTable tbody td.dataTables_empty,#logsTable tbody td.dataTables_empty{grid-column:1/-1;text-align:center!important;padding:20px!important;border:0}
+    #salesTable tbody td.dataTables_empty:before,#logsTable tbody td.dataTables_empty:before{display:none}
+    #salesTable_wrapper,#logsTable_wrapper{min-width:0}
+    #salesTable_wrapper .row,#logsTable_wrapper .row{row-gap:12px}
+    #salesTable_wrapper .dataTables_paginate,#logsTable_wrapper .dataTables_paginate{flex-wrap:wrap}
+    #sales-pane,#logs-pane{min-width:0}
+  }
+  @media screen and (max-width:650px){
+    #salesTable tbody,#logsTable tbody{grid-template-columns:1fr;gap:12px}
+    #sales-pane .dataTables_filter input,#logs-pane .dataTables_filter input{max-width:100%;min-width:0}
+    #salesTable_wrapper .dataTables_info,#logsTable_wrapper .dataTables_info{white-space:normal}
+  }
 </style>
 
 <div class="rpt-wrapper pb-3">
 
   <!-- ============ CLEAN PAGE HEADER (No Glassmorphism) ============ -->
-  <div class="rpt-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-    <div>
+  <div class="rpt-page-header">
+    <div class="rpt-header-badge-wrap">
       <div class="rpt-badge-pill">
         <iconify-icon icon="solar:graph-up-bold-duotone"></iconify-icon>
-        Analytics &amp; Reporting
+        <span>Analytics &amp; Reporting</span>
       </div>
-      <h2 class="rpt-page-title">Performance Analytics</h2>
-      <p class="rpt-page-subtitle">Real-time sales insights, inventory governance, and operational audit trails.</p>
     </div>
 
-    <!-- Quick Actions -->
-    <div>
-      <button onclick="printInsights()" class="btn btn-primary rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2 shadow-sm" title="Print Current Report">
-        <iconify-icon icon="solar:printer-bold-duotone" class="fs-5"></iconify-icon>
-        <span>Print Report</span>
+    <!-- Quick Actions (Top Right: Filter beside Print on Mobile & Small Screens) -->
+    <div class="rpt-top-actions">
+      <button type="button"
+              class="btn-rpt-filter d-inline-flex d-lg-none"
+              data-bs-toggle="modal"
+              data-bs-target="#rptFilterModal"
+              title="Filter Analytics">
+        <iconify-icon icon="solar:tuning-2-bold-duotone"></iconify-icon>
+        <span>Filter</span>
+        <span class="rpt-filter-active-dot d-none" id="mobileFilterActiveDot" aria-hidden="true"></span>
       </button>
+
+      <button onclick="printInsights()" class="btn btn-primary rounded-pill fw-bold d-inline-flex align-items-center gap-2 shadow-sm btn-rpt-print" title="Print Current Report">
+        <iconify-icon icon="solar:printer-bold-duotone" class="fs-5"></iconify-icon>
+        <span class="print-label-full">Print Report</span>
+        <span class="print-label-short d-none">Print</span>
+      </button>
+    </div>
+
+    <div class="rpt-header-main">
+      <h2 class="rpt-page-title">Performance Analytics</h2>
+      <p class="rpt-page-subtitle">Real-time sales insights, inventory governance, and operational audit trails.</p>
+      <div class="rpt-active-chips d-flex d-lg-none" aria-label="Active report filters">
+        <span class="rpt-active-chip">
+          <iconify-icon icon="solar:shop-2-bold-duotone"></iconify-icon>
+          <span id="mobileActiveBranchText">All Branches</span>
+        </span>
+        <span class="rpt-active-chip">
+          <iconify-icon icon="solar:calendar-bold-duotone"></iconify-icon>
+          <span id="mobileActivePeriodText">Today</span>
+        </span>
+      </div>
     </div>
   </div>
 
@@ -481,8 +739,8 @@ ob_start();
 
   </div>
 
-  <!-- ============ ROW 2: FILTERS (BELOW STATS CARD) ============ -->
-  <div class="filter-card p-4 mb-4">
+  <!-- ============ ROW 2: FILTERS (DESKTOP INLINE) ============ -->
+  <div class="filter-card p-4 mb-4 d-none d-lg-block">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center gap-2">
         <iconify-icon icon="solar:filter-bold-duotone" class="text-primary fs-5"></iconify-icon>
@@ -501,7 +759,7 @@ ob_start();
           <span>Branch</span>
         </label>
         <select id="branchFilter" class="form-select form-select-solid">
-          <option value="all">All Branches</option>
+          <?php if(User::is_superadmin($_SESSION['user']['id'])): ?><option value="all">All Branches</option><?php endif; ?>
           <?php foreach ($branches as $b): ?>
             <option value="<?= $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
           <?php endforeach; ?>
@@ -563,12 +821,12 @@ ob_start();
         <button class="rpt-tab-btn active" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales-pane"
           type="button" role="tab" aria-controls="sales-pane" aria-selected="true">
           <iconify-icon icon="solar:pie-chart-bold-duotone"></iconify-icon>
-          <span>Sales Distribution</span>
+          <span>Sales</span>
         </button>
         <button class="rpt-tab-btn" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs-pane"
           type="button" role="tab" aria-controls="logs-pane" aria-selected="false">
           <iconify-icon icon="solar:clipboard-list-bold-duotone"></iconify-icon>
-          <span>Inventory Logs</span>
+          <span>Inventory</span>
         </button>
       </div>
       <div class="d-flex align-items-center gap-2 text-muted small">
@@ -624,6 +882,86 @@ ob_start();
     </div>
   </div>
 
+  <!-- ============ MOBILE & SMALL SCREEN FILTER MODAL ============ -->
+  <div class="modal fade rpt-filter-modal d-lg-none" id="rptFilterModal" tabindex="-1" aria-labelledby="rptFilterModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-3" style="width:34px;height:34px;background:#eef2ff;color:#5d87ff;">
+              <iconify-icon icon="solar:tuning-2-bold-duotone" class="fs-5"></iconify-icon>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="rptFilterModalLabel" style="font-size:0.98rem;">Filter Analytics</h5>
+              <span class="text-muted" style="font-size:0.72rem;">Customize branch and date period</span>
+            </div>
+          </div>
+          <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <?php if ($is_admin && !empty($branches)): ?>
+          <div class="mb-3">
+            <label class="filter-label" for="modalBranchFilter">
+              <iconify-icon icon="solar:shop-2-line-duotone"></iconify-icon>
+              <span>Branch</span>
+            </label>
+            <select id="modalBranchFilter" class="form-select form-select-solid">
+              <?php if(User::is_superadmin($_SESSION['user']['id'])): ?><option value="all">All Branches</option><?php endif; ?>
+              <?php foreach ($branches as $b): ?>
+                <option value="<?= $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <?php endif; ?>
+
+          <div class="mb-3">
+            <label class="filter-label">
+              <iconify-icon icon="solar:calendar-line-duotone"></iconify-icon>
+              <span>Quick Period</span>
+            </label>
+            <div class="rpt-preset-grid" id="modalPresetPills">
+              <button type="button" class="rpt-preset-pill active" data-preset="today">Today</button>
+              <button type="button" class="rpt-preset-pill" data-preset="yesterday">Yesterday</button>
+              <button type="button" class="rpt-preset-pill" data-preset="last7">Last 7 Days</button>
+              <button type="button" class="rpt-preset-pill" data-preset="last30">Last 30 Days</button>
+              <button type="button" class="rpt-preset-pill" data-preset="this_month">This Month</button>
+              <button type="button" class="rpt-preset-pill" data-preset="custom">Custom</button>
+            </div>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="filter-label" for="modalStartDate">
+                <iconify-icon icon="solar:calendar-date-bold-duotone"></iconify-icon>
+                <span>Date From</span>
+              </label>
+              <input type="date" id="modalStartDate" class="form-control form-control-solid">
+            </div>
+            <div class="col-6">
+              <label class="filter-label" for="modalEndDate">
+                <iconify-icon icon="solar:calendar-mark-bold-duotone"></iconify-icon>
+                <span>Date To</span>
+              </label>
+              <input type="date" id="modalEndDate" class="form-control form-control-solid">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnModalResetFilters" class="btn-clear-filter flex-fill">
+            <iconify-icon icon="solar:restart-bold-duotone"></iconify-icon>
+            <span>Reset</span>
+          </button>
+          <button type="button" id="btnModalApplyFilters" class="btn btn-primary fw-bold flex-fill rounded-3 py-2 d-inline-flex align-items-center justify-content-center gap-2" style="min-height:42px;">
+            <iconify-icon icon="solar:check-read-bold-duotone" class="fs-5"></iconify-icon>
+            <span>Apply Filters</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script>
@@ -662,8 +1000,17 @@ ob_start();
       });
     }
 
+    // Label every server-rendered page of results for the compact card layout.
+    function reportCardRow(row, tableId) {
+      var headers=document.querySelectorAll('#'+tableId+' thead th');
+      Array.from(row.cells).forEach(function(cell,index){
+        cell.setAttribute('data-label',headers[index] ? headers[index].textContent.trim() : '');
+      });
+    }
+
     // DataTable: Sales
     var salesTable = $('#salesTable').DataTable({
+      createdRow: function(row){reportCardRow(row,'salesTable');},
       processing: true,
       serverSide: true,
       autoWidth: false,
@@ -752,6 +1099,7 @@ ob_start();
 
     // DataTable: Inventory Logs
     var logsTable = $('#logsTable').DataTable({
+      createdRow: function(row){reportCardRow(row,'logsTable');},
       processing: true,
       serverSide: true,
       autoWidth: false,
@@ -801,27 +1149,55 @@ ob_start();
       }
     });
 
-    // Preset handler
-    function applyDatePreset(val) {
+    // Preset date calculator
+    function computePresetDates(val) {
       var today = new Date();
       var fmt = function (d) { return d.toISOString().split('T')[0]; };
       var start = '', end = '';
-
       if (val === 'today') { start = end = fmt(today); }
       else if (val === 'yesterday') { var y = new Date(today); y.setDate(y.getDate() - 1); start = end = fmt(y); }
       else if (val === 'last7') { var l7 = new Date(today); l7.setDate(l7.getDate() - 6); start = fmt(l7); end = fmt(today); }
       else if (val === 'last30') { var l30 = new Date(today); l30.setDate(l30.getDate() - 29); start = fmt(l30); end = fmt(today); }
       else if (val === 'this_month') { start = fmt(new Date(today.getFullYear(), today.getMonth(), 1)); end = fmt(today); }
-      else if (val === 'custom') {
-        return;
-      }
+      return { start: start, end: end };
+    }
 
-      $('#startDate').val(start);
-      $('#endDate').val(end);
+    function updateMobileFilterSummary() {
+      var branchText = 'All Branches';
+      var $branchSelect = $('#branchFilter');
+      if ($branchSelect.is('select') && $branchSelect.find('option:selected').length) {
+        branchText = $branchSelect.find('option:selected').text().trim();
+      }
+      var presetVal = $('#datePreset').val() || 'today';
+      var periodLabels = {
+        today: 'Today',
+        yesterday: 'Yesterday',
+        last7: 'Last 7 Days',
+        last30: 'Last 30 Days',
+        this_month: 'This Month'
+      };
+      var periodText = periodLabels[presetVal] || (($('#startDate').val() || '') + ' → ' + ($('#endDate').val() || ''));
+      $('#mobileActiveBranchText').text(branchText);
+      $('#mobileActivePeriodText').text(periodText);
+
+      var isDefaultBranch = ($branchSelect.prop('selectedIndex') === 0 || !$branchSelect.is('select'));
+      var isFiltered = (!isDefaultBranch || presetVal !== 'today');
+      $('#mobileFilterActiveDot').toggleClass('d-none', !isFiltered);
+    }
+
+    // Preset handler
+    function applyDatePreset(val) {
+      if (val !== 'custom') {
+        var range = computePresetDates(val);
+        $('#startDate').val(range.start);
+        $('#endDate').val(range.end);
+      }
+      updateMobileFilterSummary();
       reloadTables();
     }
 
     function reloadTables() {
+      updateMobileFilterSummary();
       fetchStats();
       if (typeof salesTable !== 'undefined') salesTable.ajax.reload();
       if (typeof logsTable !== 'undefined') logsTable.ajax.reload();
@@ -837,9 +1213,61 @@ ob_start();
 
     // Reset button
     $('#btn-reset-filters').on('click', function () {
-      $('#branchFilter').val('all');
+      $('#branchFilter').prop('selectedIndex', 0);
       $('#datePreset').val('today');
       applyDatePreset('today');
+    });
+
+    // Mobile & Small Screen Filter Modal Sync
+    var $rptFilterModal = $('#rptFilterModal');
+    function setModalPresetHighlight(presetVal) {
+      $('#modalPresetPills .rpt-preset-pill').removeClass('active');
+      $('#modalPresetPills .rpt-preset-pill[data-preset="' + presetVal + '"]').addClass('active');
+    }
+
+    $rptFilterModal.on('show.bs.modal', function () {
+      if ($('#modalBranchFilter').length) {
+        $('#modalBranchFilter').val($('#branchFilter').val());
+      }
+      var currentPreset = $('#datePreset').val() || 'today';
+      setModalPresetHighlight(currentPreset);
+      $('#modalStartDate').val($('#startDate').val());
+      $('#modalEndDate').val($('#endDate').val());
+    });
+
+    $('#modalPresetPills').on('click', '.rpt-preset-pill', function () {
+      var preset = $(this).data('preset');
+      setModalPresetHighlight(preset);
+      if (preset !== 'custom') {
+        var range = computePresetDates(preset);
+        $('#modalStartDate').val(range.start);
+        $('#modalEndDate').val(range.end);
+      }
+    });
+
+    $('#modalStartDate, #modalEndDate').on('change', function () {
+      setModalPresetHighlight('custom');
+    });
+
+    $('#btnModalApplyFilters').on('click', function () {
+      if ($('#modalBranchFilter').length) {
+        $('#branchFilter').val($('#modalBranchFilter').val());
+      }
+      var activePreset = $('#modalPresetPills .rpt-preset-pill.active').data('preset') || 'custom';
+      $('#datePreset').val(activePreset);
+      $('#startDate').val($('#modalStartDate').val());
+      $('#endDate').val($('#modalEndDate').val());
+      reloadTables();
+      var modalInstance = bootstrap.Modal.getInstance($rptFilterModal[0]);
+      if (modalInstance) modalInstance.hide();
+    });
+
+    $('#btnModalResetFilters').on('click', function () {
+      $('#branchFilter').prop('selectedIndex', 0);
+      $('#datePreset').val('today');
+      applyDatePreset('today');
+      var modalInstance = bootstrap.Modal.getInstance($rptFilterModal[0]);
+      if (modalInstance) modalInstance.hide();
     });
 
     // Init with Today

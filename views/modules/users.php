@@ -5,7 +5,7 @@ ob_start();
 <?php $userFieldError=$_SESSION['user_field_error']??null;unset($_SESSION['user_field_error']); ?>
 <script>window.userFormPolicy={strong:<?= Setting::get('strong_passwords','0')==='1'?'true':'false' ?>,error:<?= json_encode($userFieldError,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP) ?>};</script>
 <script defer src="<?= url('assets/js/users-validation.js') ?>?v=<?= filemtime(__DIR__.'/../../assets/js/users-validation.js') ?>"></script>
-<section class="access-workspace users-workspace">
+<section class="access-workspace users-workspace"><button type="button" class="access-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
 <div class="px-0">
     <header class="access-heading"><div class="access-title"><span class="material-symbols-outlined">group</span><div><h1>Users</h1><p>Manage staff accounts, roles and access.</p></div></div><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Add user</button></header>
@@ -502,7 +502,9 @@ ob_start();
                             <!-- Roles will be loaded dynamically -->
                         </div>
                     </div>
-                </div>
+                <?php if (User::is_superadmin($_SESSION['user']['id'])): require_once __DIR__.'/../../models/Branch.php'; ?>
+<section class="p-4 user-branch-assignment"><h6>Assigned branches</h6><p class="small text-muted">Admin accounts can access only the branches selected here. Superadmin retains access to every branch.</p><input type="hidden" name="assigned_branches_present" value="1"><div class="d-flex flex-wrap gap-3"><?php foreach(Branch::get_all_active() as $assignedBranch): ?><label class="d-flex align-items-center gap-2"><input type="checkbox" name="assigned_branches[]" value="<?= (int)$assignedBranch['id'] ?>"> <?= htmlspecialchars($assignedBranch['name'],ENT_QUOTES,'UTF-8') ?></label><?php endforeach; ?></div></section>
+<?php endif; ?></div>
                 <div class="modal-footer justify-content-between">
                     <button type="button" class="btn btn-light rounded-pill px-4 fw-600" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary rounded-pill px-5 fw-bold" style="background: #5d87ff; border: none;">Create Account</button>
@@ -614,7 +616,9 @@ ob_start();
                             <!-- Roles loaded via AJAX -->
                         </div>
                     </section>
-                </div>
+                <?php if (User::is_superadmin($_SESSION['user']['id'])): require_once __DIR__.'/../../models/Branch.php'; ?>
+<section class="p-4 user-branch-assignment"><h6>Assigned branches</h6><p class="small text-muted">Admin accounts can access only the branches selected here. Superadmin retains access to every branch.</p><input type="hidden" name="assigned_branches_present" value="1"><div class="d-flex flex-wrap gap-3"><?php foreach(Branch::get_all_active() as $assignedBranch): ?><label class="d-flex align-items-center gap-2"><input type="checkbox" name="assigned_branches[]" value="<?= (int)$assignedBranch['id'] ?>"> <?= htmlspecialchars($assignedBranch['name'],ENT_QUOTES,'UTF-8') ?></label><?php endforeach; ?></div></section>
+<?php endif; ?></div>
                 <div class="modal-footer border-0 p-4 pt-0 justify-content-end gap-2">
                     <button type="button" class="btn btn-light rounded-pill px-4 fw-bold d-flex align-items-center gap-2" 
                             data-bs-dismiss="modal" style="font-size: 13px; border-radius: 12px !important; padding: 10px 24px;">
@@ -963,6 +967,7 @@ ob_start();
                 if (response.success) {
                     const user = response.user;
                     $("#edit_user_id").val(user.id);
+                    $("#editUserModal [name=\"assigned_branches[]\"]").each(function(){this.checked=(user.assigned_branches||[]).map(Number).includes(Number(this.value));});
                     $("#edit_firstname").val(user.firstname);
                     $("#edit_middlename").val(user.middlename);
                     $("#edit_lastname").val(user.lastname);
@@ -1000,7 +1005,7 @@ ob_start();
     });
 </script>
 
-<link rel="stylesheet" href="<?= url('assets/css/access-management.css') ?>">
+<link rel="stylesheet" href="<?= url('assets/css/access-management.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/access-management.css') ?>">
 <link rel="stylesheet" href="<?= url('assets/css/users-workspace.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/users-workspace.css') ?>">
 </section>
 <?php

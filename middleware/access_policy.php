@@ -11,6 +11,7 @@ function access_page_rules() {
  'admin/pricing'=>'view_pricing_tiers','admin/demo_requests/data'=>'view_demo_requests','admin/demo_requests'=>'view_demo_requests','admin/cms'=>'access_website_admin','admin/reports'=>'view_reports','admin/reports/print'=>'view_reports',
  'admin/branches'=>'manage_branches','admin/branches/report'=>'manage_branches','admin/settings'=>'manage_settings',
  'admin/activity_logs'=>'view_activity_logs','admin/activity_logs/data'=>'view_activity_logs','admin/activity_logs/print'=>'view_activity_logs',
+ 'pos/payments'=>'view_payment_security','pos/credit'=>'view_customer_credit',
  'pos'=>'access_pos','pos/history'=>'access_pos','pos/history/data'=>'access_pos','pos/history/stats'=>'access_pos','pos/receipt'=>'access_pos','pos/history/update_status'=>'refund_sales',
  'inventory/transfers'=>['transfer_products','approve_stock_transfers','receive_stock_transfers','view_stock_transfers'],
  'pos/shifts'=>['manage_cashier_schedules','view_own_shifts','open_cash_shift','close_cash_shift','cash_drawer_movements','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','manage_registers','view_shift_reports'],
@@ -42,7 +43,8 @@ function access_ajax_rules() {
  'role_action'=>array_fill_keys(['get_permissions','add_permission','get_modules','update_permission','delete_permission'],'manage_roles'),
  'cms_action'=>['mark_read'=>'access_website_admin'],
  'report_action'=>array_fill_keys(['get_dt_sales','get_dt_inventory_logs','get_summary_stats'],'view_reports'),
- 'pos_cart'=>array_fill_keys(['load','set_order_type','add','update_qty','remove','clear','set_discount','set_promotion','get_promotions','request_discount_approval','get_receipt','checkout'],'access_pos'),
+ 'split_payment'=>['start'=>'use_split_payments','status'=>'use_split_payments','cash'=>'use_split_payments','qr'=>'use_split_payments','cancel'=>'use_split_payments','return_cash'=>'refund_sales','customers'=>'view_customer_credit','create_customer'=>'create_credit_customers'],
+ 'pos_cart'=>array_fill_keys(['load','set_order_type','add','update_qty','remove','clear','set_discount','set_promotion','get_promotions','request_discount_approval','get_receipt','checkout','qr_start','qr_status','qr_cancel'],'access_pos'),
  'notification_action'=>array_fill_keys(['get_alerts','mark_read','mark_all_read'],['view_product','manage_inventory']),
  'pos_drawer'=>array_fill_keys(['status','transactions','open','close','lock','unlock','move'],'access_pos'),
  'cash_shift_audit'=>['get'=>['manage_cashier_schedules','view_own_shifts','open_cash_shift','close_cash_shift','cash_drawer_movements','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','manage_registers','view_shift_reports']],
@@ -62,7 +64,8 @@ function authorize_page($route) {
  if(isset($rules[$route])) {
   require_permissions((array)$rules[$route]);
   enforce_branch_context();
-  if (strpos($route, 'admin/branches') === 0 && !User::has_all_branch_access($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
+  if (in_array($route,['admin/settings','admin/roles','admin/permissions/data','admin/pricing','admin/demo_requests','admin/demo_requests/data','admin/cms','admin/monitoring'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can access shared system administration.');
+  if (strpos($route, 'admin/branches') === 0 && !User::can_select_branch($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
   if($_SERVER['REQUEST_METHOD']==='POST') enforce_csrf();
   if($route==='pos/history/update_status') require_write_request();
  } elseif(preg_match('~^(admin/|inventory/|pos/)~',$route) && strpos($route,'ajax/')!==0) {
@@ -75,15 +78,23 @@ function authorize_action($endpoint,$action) {
  $rules=access_ajax_rules();
  if(!isset($rules[$endpoint][$action])) access_denied('Unknown action.',400);
  require_permissions((array)$rules[$endpoint][$action]);
+ if (in_array($endpoint,['role_action','cms_action'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can modify shared system configuration.');
  enforce_branch_context();
- if ($endpoint === 'branch_action' && !User::has_all_branch_access($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
+ if ($endpoint === 'branch_action' && !User::can_select_branch($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
+ if ($endpoint === 'branch_action' && !User::is_superadmin($_SESSION['user']['id'])) {
+  if ($action === 'create') access_denied('Only Superadmin can create branches and assign branch access.');
+  if (in_array($action,['get','overview','validate_delete','delete','update'],true)) {
+   $target=$action==='update'?($_POST['branch_id']??0):($_POST['id']??$_GET['id']??0);
+   if(!User::can_access_branch($_SESSION['user']['id'],$target)) access_denied('This branch is not assigned to your account.');
+  }
+ }
  if ($endpoint === 'expense_action' && in_array($action, ['single','update','delete'], true) && !User::has_all_branch_access($_SESSION['user']['id'])) {
   $expense = Expense::get_by_id((int)($_POST['id'] ?? $_GET['id'] ?? 0));
   if (!$expense || (int)$expense['branch_id'] !== (int)$_SESSION['user']['branch_id']) access_denied('This expense belongs to another branch.');
  }
  $reads=['list','get','overview','validate_delete','validate_delete','get_managers','get_staff','single','get_permissions','get_modules','get_alerts','get_receipt','load'];
  $read = in_array($action,$reads,true) || strpos($action,'get_')===0 || in_array($action,['products_datatable','logs_datatable','sales_dt','logs_dt','expenses_dt','get_category_products','check_recipe_availability'],true);
- if(($endpoint==='pos_cart' && !$read) || ($endpoint==='pos_drawer' && !in_array($action,['lock','close','unlock','status'],true))) {
+ if((in_array($endpoint,['pos_cart','split_payment'],true) && !$read) || ($endpoint==='pos_drawer' && !in_array($action,['lock','close','unlock','status'],true))) {
   require_once __DIR__.'/../models/Setting.php';
   if(Setting::get('require_pos_pin','1')!=='0' && empty($_SESSION['pos_pin_verified'])) access_denied('Unlock the POS with your PIN before making sales.');
   require_once __DIR__.'/../models/CashierSchedule.php';
@@ -108,8 +119,9 @@ function enforce_branch_context() {
  if (!$context['staff']) access_denied();
  if (!$context['branch_id']) access_denied('Your account needs a branch. Ask an administrator to assign one before continuing.');
  foreach (['_GET','_POST','_REQUEST'] as $source) {
-  if (!empty($GLOBALS[$source]['branch_id']) && $GLOBALS[$source]['branch_id'] !== 'all' && (int)$GLOBALS[$source]['branch_id'] !== $context['branch_id']) access_denied('You can only access your assigned branch.');
+  if (!empty($GLOBALS[$source]['branch_id']) && $GLOBALS[$source]['branch_id'] !== 'all' && !User::can_access_branch($_SESSION['user']['id'], $GLOBALS[$source]['branch_id'])) access_denied('You can only access your assigned branch.');
   $GLOBALS[$source]['branch_id'] = $context['branch_id'];
  }
- $_SESSION['pos_branch_id'] = $context['branch_id'];
+ if ($context['admin']) $_SESSION['admin_active_branch'][$_SESSION['user']['id']]=$context['branch_id'];
+ if (!$context['admin'] || !User::can_access_branch($_SESSION['user']['id'],$_SESSION['pos_branch_id']??0)) $_SESSION['pos_branch_id'] = $context['branch_id'];
 }

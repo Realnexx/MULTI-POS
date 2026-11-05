@@ -65,12 +65,26 @@ if (($argv[1] ?? '') === '--endpoint') {
         $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'admin/settings','tab'=>$_POST['_tab']??'paymongo'];$_SESSION['auth']['mfa_verified']=true;$_SESSION['user']=['id'=>2,'name'=>'Gateway test admin','branch_id'=>1];
         $_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';
         require $argv[2].'/controllers/AdminController.php';(new AdminController())->settings();
+    } elseif($argv[3]==='render_split_receipt') {
+        $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'pos/receipt','id'=>(int)($_POST['_sale']??0),'ajax'=>1];$_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';$_SESSION['user']=['id'=>6101,'branch_id'=>1,'name'=>'Credit reviewer','email'=>'credit-reviewer@invalid.local'];
+        require $argv[2].'/controllers/PosController.php';(new PosController())->receipt();
+    } elseif($argv[3]==='credit_modal_post') {
+        $_GET=['route'=>'pos/credit'];$_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';$_SERVER['HTTP_X_MODAL_FORM']='1';$_SESSION['user']=['id'=>2,'branch_id'=>1,'name'=>'Credit owner','email'=>'owner@invalid.local'];
+        require $argv[2].'/controllers/CustomerCreditController.php';require_once $argv[2].'/middleware/access_policy.php';authorize_page('pos/credit');(new CustomerCreditController())->index();
+    } elseif($argv[3]==='render_customer_credit') {
+        $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'pos/credit','branch_id'=>1,'account'=>(int)($_POST['_account']??0)];if(!empty($_POST['_print']))$_GET['print_statement']=1;$_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';
+        $_SESSION['user']=['id'=>6101,'branch_id'=>1,'name'=>'Credit reviewer','email'=>'credit-reviewer@invalid.local'];
+        require $argv[2].'/controllers/CustomerCreditController.php';require_once $argv[2].'/middleware/access_policy.php';authorize_page('pos/credit');parse_str(parse_url(CustomerCreditController::link('?'.http_build_query($_GET)),PHP_URL_QUERY),$_GET);(new CustomerCreditController())->index();
+    } elseif($argv[3]==='render_payment_security') {
+        $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'pos/payments'];$_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';
+        $testActor=(int)($_POST['_actor']??6101);$_SESSION['user']=['id'=>$testActor,'branch_id'=>$testActor===6102?2:1,'name'=>'Security reviewer','email'=>'reviewer@invalid.local'];
+        require $argv[2].'/controllers/PaymentSecurityController.php';require_once $argv[2].'/middleware/access_policy.php';authorize_page('pos/payments');(new PaymentSecurityController())->index();
     } elseif($argv[3]==='render_paymongo_tracking') {
         $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'order_tracking','tracking'=>$_POST['_tracking']];
         $_SERVER['SCRIPT_NAME']='/pos/index.php';$_SERVER['HTTP_HOST']='localhost';
         require $argv[2].'/controllers/WebsiteController.php';(new WebsiteController())->order_tracking();
     } elseif($argv[3]==='render_dashboard') {
-        $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'dashboard','branch'=>'2'];
+        $_SERVER['REQUEST_METHOD']='GET';$_GET=['route'=>'dashboard','branch'=>'1'];
         $_SESSION['user']['branch_id']=2;$_SESSION['dashboard_branch']='all';
         require $argv[2].'/controllers/AdminController.php';(new AdminController())->dashboard();
     } elseif (in_array($argv[3], ['render_products','render_products_admin','render_recipes','render_recipes_admin','render_transfers','render_transfers_receiver','render_transfers_admin'], true)) {
@@ -167,6 +181,11 @@ try {
         $admin->multi_query(file_get_contents($root . '/tools/migrations/20261015-burger-inventory.sql'));
         do { if ($r=$admin->store_result()) $r->free(); } while ($admin->more_results() && $admin->next_result());
     }
+    $admin->query(file_get_contents($root.'/tools/migrations/20261105-pos-qrph.sql'));
+    $admin->multi_query(file_get_contents($root.'/tools/migrations/20261105-payment-security.sql'));
+    do{if($r=$admin->store_result())$r->free();}while($admin->more_results()&&$admin->next_result());
+    $admin->multi_query(file_get_contents($root.'/tools/migrations/20261105-split-credit.sql'));
+    do{if($r=$admin->store_result())$r->free();}while($admin->more_results()&&$admin->next_result());
     $admin->multi_query(file_get_contents($root.'/tools/migrations/20261016-paymongo.sql'));
     do {if($r=$admin->store_result())$r->free();}while($admin->more_results()&&$admin->next_result());
     $admin->multi_query(file_get_contents($root.'/tools/migrations/20261016-stock-transfers.sql'));
@@ -205,6 +224,8 @@ try {
     copy($root . '/controllers/PurchasingController.php',$workspace . '/controllers/PurchasingController.php');
     copy($root . '/controllers/CashShiftController.php',$workspace . '/controllers/CashShiftController.php');
     copy($root . '/controllers/PromotionController.php',$workspace . '/controllers/PromotionController.php');
+    copy($root . '/controllers/PaymentSecurityController.php',$workspace . '/controllers/PaymentSecurityController.php');
+    copy($root . '/controllers/CustomerCreditController.php',$workspace . '/controllers/CustomerCreditController.php');
     copy($root . '/assets/css/promotions.css',$workspace . '/assets/css/promotions.css');
     copy($root . '/controllers/PosController.php',$workspace . '/controllers/PosController.php');
     copy($root . '/controllers/OnlineOrderController.php',$workspace . '/controllers/OnlineOrderController.php');
@@ -234,6 +255,7 @@ try {
 
     $_SESSION['user']=['id'=>1,'branch_id'=>1];
     require $workspace . '/models/Sale.php';
+    require_once $workspace.'/models/AuthSecurity.php';AuthSecurity::migrate($conn);
     require_once $workspace.'/models/Setting.php'; Setting::set('pos_drawer_integration','0','security'); Setting::set('cashier_schedule_enforcement','0','security');
     $conn->query("INSERT INTO branches (id,name) VALUES (1,'Test branch'),(2,'Other branch')");
     $conn->query("INSERT INTO users (id,name,email,password,branch_id) VALUES (1,'Test cashier','test@invalid.local','not-a-login',1)");
@@ -265,9 +287,10 @@ try {
     if(($argv[1]??'')==='--catalog-only'){require $root.'/tools/tests/public-catalog-cases.php';echo "All {$checks} public catalog checks passed.\n";return;}
     if(($argv[1]??'')==='--demo-only'){require $root.'/tools/tests/demo-account-cases.php';echo "All {$checks} demo account checks passed. Source data was not modified.\n";return;}
     if(($argv[1]??'')==='--settings-only'){require $root.'/tools/tests/system-settings-cases.php';echo "All {$checks} system settings checks passed. Source data was not modified.\n";return;}
+    if(($argv[1]??'')==='--qrph-only'){require $root.'/tools/tests/pos-qrph-cases.php';echo "All {$checks} QR Ph checks passed. No provider calls were made.\n";return;}
     if(($argv[1]??'')==='--paymongo-only'){
         $conn->query("INSERT INTO users(id,name,email,password,branch_id) VALUES(2,'Gateway test admin','gateway-admin@invalid.local','not-a-login',1)");
-        $conn->query("INSERT INTO roles(id,name) VALUES(2,'Admin')");$conn->query('INSERT INTO user_roles(user_id,role_id) VALUES(2,2)');
+        $conn->query("INSERT INTO roles(id,name) VALUES(2,'Superadmin')");$conn->query('INSERT INTO user_roles(user_id,role_id) VALUES(2,2)');
         $csProduct=product('Gateway fixture product','simple');
         require $root.'/tools/tests/paymongo-cases.php';
         echo "All {$checks} PayMongo checks passed. No requests were sent to PayMongo; source data was not modified.\n";
@@ -474,7 +497,7 @@ try {
     reject(function()use($definitionRows){RecipeLibrary::save(0,'Unauthorized recipe','',1,1,$definitionRows,bin2hex(random_bytes(16)));},'recipe library enforces creation permission');
     RecipeInventory::query("INSERT INTO role_permissions(role_id,permission_id) SELECT 1,id FROM permissions WHERE name='create_recipes'");
     // Global definitions share ingredients, never physical branch balances.
-    $conn->query("INSERT INTO roles(id,name) VALUES (2,'Admin')");
+    $conn->query("INSERT INTO roles(id,name) VALUES (2,'Superadmin')");
     $conn->query("INSERT INTO users(id,name,email,password,branch_id) VALUES(2,'Test Admin','admin@invalid.local','not-a-login',1)");
     $conn->query('INSERT INTO user_roles(user_id,role_id) VALUES(2,2)');
     $conn->query('INSERT INTO role_permissions(role_id,permission_id) SELECT 2,id FROM permissions');
@@ -570,13 +593,13 @@ try {
     for ($editAttempt=0;$editAttempt<2;$editAttempt++) {
         $globalEditResponse=endpoint('products',$globalEditData);
         $globalEdited=RecipeInventory::product($globalEditProduct);
-        check(($globalEditResponse['flash']['type'] ?? '')==='success' && $globalEdited['branch_id']===null && $globalEdited['unit_type']==='g' && (int)$globalEdited['category_id']===2,'general edit preserves global ownership and existing units on save '.($editAttempt+1));
+        check(($globalEditResponse['flash']['type'] ?? '')==='danger' && $globalEdited['branch_id']===null && $globalEdited['unit_type']==='g','branch staff cannot edit a shared product on save '.($editAttempt+1));
         check(RecipeInventory::balance($globalEditProduct,1)===123456 && count(RecipeInventory::rows('SELECT id FROM inventory_movements WHERE product_id=?','i',[$globalEditProduct]))===$globalMoves,'repeated general edit never doubles stock or creates movements');
     }
     unset($globalEditData['branch_id']);
-    check((endpoint('products',$globalEditData)['flash']['type'] ?? '')==='success' && RecipeInventory::product($globalEditProduct)['branch_id']===null,'omitted branch control preserves global ownership');
+    check((endpoint('products',$globalEditData)['flash']['type'] ?? '')==='danger' && RecipeInventory::product($globalEditProduct)['branch_id']===null,'omitted branch control preserves global ownership');
     $globalEditData['branch_id']='1';
-    check((endpoint('products',$globalEditData)['flash']['type'] ?? '')==='success' && RecipeInventory::product($globalEditProduct)['branch_id']===null && RecipeInventory::balance($globalEditProduct,1)===123456,'staff branch injected into POST cannot reassign a global product or duplicate stock');
+    check((endpoint('products',$globalEditData)['flash']['type'] ?? '')==='danger' && RecipeInventory::product($globalEditProduct)['branch_id']===null && RecipeInventory::balance($globalEditProduct,1)===123456,'staff branch injected into POST cannot reassign a global product or duplicate stock');
     $manualIngredient=product('Manual ingredient');
     RecipeInventory::adjust($manualIngredient,1,'stock_in','30','Manual fixture',1);
     $manualRecipe=product('Manual recipe','recipe','pc','made_to_order');
@@ -694,6 +717,9 @@ try {
     require_once $workspace.'/models/Role.php';
     $inventoryPermissions=Role::get_all_permissions()['Inventory'];
     check(count(array_intersect(['view_stock_history','edit_stock_batches','prepare_recipe_stock','reassign_products'],array_column($inventoryPermissions,'name')))===4,'all new product action permissions appear in the Roles and Permissions inventory group');
+    $conn->query("UPDATE roles SET name='Admin' WHERE id=2");
+    $conn->query("CREATE TABLE IF NOT EXISTS admin_branch_access(user_id INT NOT NULL,branch_id INT NOT NULL,PRIMARY KEY(user_id,branch_id)) ENGINE=InnoDB");
+    $conn->query('INSERT IGNORE INTO admin_branch_access VALUES(2,1),(2,2)');
     $adminPermissions=Role::get_role_permissions(2);
     $transferPermission=(int)RecipeInventory::rows("SELECT id FROM permissions WHERE name='reassign_products'")[0]['id'];
     Role::update(2,'Admin','Permission integration test',array_values(array_diff($adminPermissions,[$transferPermission])));
@@ -728,6 +754,7 @@ try {
     check(endpoint('inventory_action',$ingredientRequest)['success'] && RecipeInventory::balance($ingredientTransfer,2)===123456,'ingredient transfer retries do not duplicate stock');
     check(RecipeInventory::product($ingredientTransfer)['is_ingredient']==1 && RecipeInventory::product($ingredientTransfer)['product_type']==='ingredient' && RecipeInventory::product($ingredientTransfer)['unit_type']==='g','transferred ingredients retain ingredient type and measurement unit');
     Role::update(1,'Manager','Restore fixture',$originalPermissions);
+    $conn->query("UPDATE roles SET name='Superadmin' WHERE id=2");
     require $root.'/tools/tests/inventory-control-cases.php';
     require $root.'/tools/tests/stock-transfer-cases.php';
     require_once $workspace.'/models/DashboardData.php';
@@ -736,7 +763,8 @@ try {
     ActivityLog::log('Dashboard branch marker','Private branch two activity');
     $_SESSION['user']=['id'=>1,'branch_id'=>1];ActivityLog::log('Dashboard branch marker','Own branch activity');
     $_SESSION['user']=['id'=>1,'branch_id'=>2,'branch'=>'Wrong cached branch'];
-    $dashboard=DashboardData::load('2','1900-01-01 to 2100-01-01');
+    reject(function(){DashboardData::load('2','1900-01-01 to 2100-01-01');},'dashboard rejects foreign branch URLs');
+    $dashboard=DashboardData::load('all','1900-01-01 to 2100-01-01');
     $expectedDashboard=RecipeInventory::rows("SELECT COALESCE(SUM(final_amount),0) total,COUNT(*) n FROM sales WHERE branch_id=1 AND status='Completed'")[0];
     check($dashboard['selected_branch']==='1' && (float)$dashboard['stats']['sales_today']===(float)$expectedDashboard['total'] && (int)$dashboard['stats']['orders_today']===(int)$expectedDashboard['n'],'dashboard totals use database branch assignment despite foreign URL and stale session');
     check(count(array_filter($dashboard['recent_sales'],static function($sale){return (int)$sale['branch_id']!==1;}))===0,'dashboard recent transactions never include another branch');
@@ -746,7 +774,7 @@ try {
     check($dashboard['stats']['total_users']===$expectedUsers,'dashboard staff count is limited to the assigned branch');
     check(count(array_filter($dashboard['recent_activities'],static function($event){return $event['description']==='Private branch two activity';}))===0,'dashboard activity feed excludes other branch actors');
     $_SESSION['user']=['id'=>2,'branch_id'=>1];
-    check(DashboardData::load('all')['selected_branch']==='1','assigned administrator dashboard defaults to and stays within owned branch');
+    check(DashboardData::load('all')['selected_branch']==='all','Superadmin dashboard can aggregate all branches despite a primary branch');
     RecipeInventory::query('UPDATE users SET branch_id=NULL WHERE id=2');
     $branchTwoDashboard=DashboardData::load('2');
     check($branchTwoDashboard['selected_branch']==='2' && DashboardData::load('all')['can_choose_branch'],'unassigned global administrator can explicitly choose a dashboard branch');
@@ -768,6 +796,7 @@ try {
     require $root.'/tools/tests/dashboard-operations-cases.php';
     require $root.'/tools/tests/branch-overview-cases.php';
     require $root.'/tools/tests/paymongo-cases.php';
+    require $root.'/tools/tests/pos-qrph-cases.php';
     require $root.'/tools/tests/branch-deletion-cases.php';
     echo "All {$checks} integration checks passed. Source database was not modified.\n";
 } finally {

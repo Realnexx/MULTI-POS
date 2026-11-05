@@ -9,10 +9,10 @@ class DashboardData
         $context=User::access_context($_SESSION['user']['id'] ?? 0);
         $branch=$context['branch_id'];
         if(!$branch && !$context['global']) throw new DomainException('Your account needs an active branch before viewing the dashboard.');
-        // Assigned accounts always see their own branch, including assigned admins.
-        if(!$branch && $requested!==null && $requested!=='all') {
+        if ($context['global']) $branch=null;
+        if($requested!==null && $requested!=='all') {
             if(!ctype_digit((string)$requested)) throw new DomainException('Choose a valid dashboard branch.');
-            $branch=(int)$requested;
+            $branch=User::assert_branch((int)$requested);
             if(!RecipeInventory::rows("SELECT id FROM branches WHERE id=? AND status='Active'",'i',[$branch])) throw new DomainException('Choose an active dashboard branch.');
         }
         $start=null;$end=null;
@@ -40,7 +40,7 @@ class DashboardData
         // In a consolidated view, a branch shortage must not be hidden by another branch's stock.
         if($branch===null) {
             $low=RecipeInventory::rows("SELECT p.*,b.name stock_branch_name,b.id stock_branch_id,COALESCE((SELECT SUM(pb.quantity) FROM product_batches pb WHERE pb.product_id=p.id AND pb.branch_id=b.id AND pb.status='active' AND (pb.expiry_date IS NULL OR pb.expiry_date>=".RecipeInventory::expiryDateSql().")),0) stock FROM products p JOIN branches b ON (p.branch_id IS NULL OR p.branch_id=b.id) WHERE b.status='Active' AND p.status='active' AND p.track_stock=1 AND p.inventory_type NOT IN ('non-stock','unlimited') AND p.product_type<>'variant' AND (p.product_type<>'recipe' OR (p.recipe_mode='prepared_batch' AND p.is_sellable=1)) HAVING stock<=low_stock_threshold ORDER BY stock,b.name,p.name");
-            foreach($low as &$alert) $alert['name'].=' · '.$alert['stock_branch_name'];unset($alert);
+            foreach($low as &$alert) $alert['name'].=' Â· '.$alert['stock_branch_name'];unset($alert);
         }
         usort($low,static function($a,$b){return (float)$a['stock']<=>(float)$b['stock'];});
         $users=RecipeInventory::rows('SELECT COUNT(*) n FROM users WHERE deleted_at IS NULL'.($branch!==null ? ' AND branch_id=?' : ''),$branch!==null ? 'i' : '',$branch!==null ? [$branch] : [])[0]['n'];
@@ -80,6 +80,6 @@ class DashboardData
             $shiftAttention=RecipeInventory::rows("SELECT s.id,s.status,s.opened_at,s.difference,u.name cashier_name,b.name branch_name FROM cash_shifts s JOIN users u ON u.id=s.cashier_id JOIN branches b ON b.id=s.branch_id WHERE ".$shiftWhere." AND (s.status='pending_review' OR (s.status='open' AND s.opened_at<CURRENT_DATE) OR (s.status<>'approved' AND COALESCE(s.difference,0)<>0)) ORDER BY s.opened_at LIMIT 30",$shiftTypes,$shiftParams);
         }
         $operations=['summaries'=>$summaries,'payments'=>$payments,'branches'=>$comparison,'estimated_cost'=>(float)$cost,'gross_profit'=>(float)$totals['total']-(float)$cost,'shifts'=>$shiftAttention,'shifts_ready'=>$shiftsReady,'can_view_shifts'=>$canReviewShifts];
-        return ['operations'=>$operations,'stats'=>$stats,'recent_sales'=>$recent,'low_stock'=>$low,'top_selling'=>$top,'recent_activities'=>$activities,'selected_branch'=>$branch===null ? 'all' : (string)$branch,'branch_name'=>$name,'can_choose_branch'=>$context['global'] && !$context['branch_id']];
+        return ['operations'=>$operations,'stats'=>$stats,'recent_sales'=>$recent,'low_stock'=>$low,'top_selling'=>$top,'recent_activities'=>$activities,'selected_branch'=>$branch===null ? 'all' : (string)$branch,'branch_name'=>$name,'can_choose_branch'=>$context['global'] || $context['admin']];
     }
 }

@@ -5,9 +5,10 @@ ob_start();
 
 <link rel="stylesheet" href="<?= url('assets/css/branch-management.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/branch-management.css') ?>">
 <div id="tw-branches" class="branch-workspace">
+<button type="button" class="branches-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
     <header class="branches-heading">
         <div><h2><span class="material-symbols-outlined">storefront</span> Branch Management</h2><p>Manage your locations, managers and branch teams.</p></div>
-        <div class="branches-actions"><a class="btn btn-light" href="<?= url('?route=admin/branches/report') ?>" target="_blank" rel="noopener">Export Audit</a><button class="btn btn-primary" onclick="openCreateModal()">+ Add Branch</button></div>
+        <div class="branches-actions"><a class="btn btn-light" href="<?= url('?route=admin/branches/report') ?>" target="_blank" rel="noopener"><i class="ti ti-download" aria-hidden="true"></i> Export audit</a><button class="btn btn-primary" onclick="openCreateModal()"><i class="ti ti-plus" aria-hidden="true"></i> Add branch</button></div>
     </header>
     <div class="branches-stats">
         <div><i class="material-symbols-outlined branch-stat-icon" aria-hidden="true">storefront</i><span>Total Branches</span><strong id="stat-total-branches">--</strong></div>

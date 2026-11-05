@@ -19,7 +19,7 @@ $request_key = $form_data['request_key'] ?? bin2hex(random_bytes(16));
 ob_start();
 ?>
 <link rel="stylesheet" href="<?= url('assets/css/recipe-workspace.css?v='.filemtime(__DIR__.'/../../assets/css/recipe-workspace.css')) ?>">
-<section id="recipe-management" class="recipe-library-layout">
+<section id="recipe-management" class="recipe-library-layout"><button type="button" class="workspace-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div><span class="recipe-eyebrow">INVENTORY WORKSPACE</span><h1 class="h3 fw-bold"><i class="ti ti-notebook" aria-hidden="true"></i> Recipe Management</h1><p class="text-muted mb-0">Configure ingredients for any product: food, drinks, bundles or other prepared items.</p></div>

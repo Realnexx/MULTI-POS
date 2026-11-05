@@ -42,11 +42,41 @@ $_SESSION['pos_checkout_key'] = $_SESSION['pos_checkout_key'] ?? bin2hex(random_
 
 try {
 require_once __DIR__.'/../models/CashShift.php';
-if(CashShift::posIntegrated() && !in_array($action,['load','get_receipt'],true)) {
+if(CashShift::posIntegrated() && !in_array($action,['load','get_receipt','qr_status','qr_cancel'],true)) {
     RecipeInventory::atomic(function(){CashShift::context((int)$_SESSION['user']['id'],RecipeInventory::branch($_SESSION['pos_branch_id'] ?? null),true);});
 }
 
+require_once __DIR__.'/../models/PosQrPayment.php';
+if(in_array($action,['qr_start','qr_status','qr_cancel'],true))PaymentSecurity::limit($action,(int)$_SESSION['user']['id']);
+$pendingQr=PosQrPayment::active((int)$_SESSION['user']['id']);
+$pendingSplit=SplitPayment::active((int)$_SESSION['user']['id']);
+if($pendingSplit && !in_array($action,['load','get_receipt','qr_status'],true))throw new DomainException('Resume or cancel the split payment plan before changing the cart.');
+if($pendingQr && !in_array($action,['load','get_receipt','qr_start','qr_status','qr_cancel'],true)) throw new DomainException('Complete or cancel the pending QR Ph payment before changing the cart or accepting another payment.');
 switch ($action) {
+    case 'qr_start':
+        if(!hash_equals($_SESSION['pos_checkout_key'],(string)($_POST['request_key']??''))&&!$pendingQr)throw new DomainException('The cart changed. Reload before generating a payment.');
+        $started=PosQrPayment::start();
+        $_POST['payment_id']=$started['id'];
+        // Fall through so recovered paid attempts clear only their original cart.
+    case 'qr_status':
+    case 'qr_cancel':
+        $cartPayment=PosQrPayment::forCart((int)$_SESSION['user']['id'],$_SESSION['pos_checkout_key']);
+        $id=(int)($_POST['payment_id']??($pendingQr['id']??($cartPayment['id']??0)));
+        if(!$id){echo json_encode(['success'=>true,'payment'=>null]);exit;}
+        $matchesCart=PosQrPayment::matchesCart($id,$_SESSION['pos_checkout_key']);
+        $result=$action==='qr_cancel'?PosQrPayment::cancel($id):PosQrPayment::verify($id);
+        if($matchesCart && in_array($result['state'],['paid','refunded'],true)){
+            $_SESSION['pos_cart']=[];$_SESSION['pos_discount']=0;$_SESSION['pos_order_type']='Dine-in';
+            unset($_SESSION['pos_promo_code'],$_SESSION['pos_promo_customer'],$_SESSION['pos_discount_approval']);
+            $_SESSION['pos_checkout_key']=bin2hex(random_bytes(16));
+        } elseif($matchesCart && in_array($result['state'],['cancelled','expired'],true)) $_SESSION['pos_checkout_key']=bin2hex(random_bytes(16));
+        $stocks=[];
+        if($result['state']==='paid'){
+            $saleBranch=RecipeInventory::rows('SELECT branch_id FROM sales WHERE id=?','i',[$result['sale_id']])[0]['branch_id'];
+            foreach(RecipeInventory::rows('SELECT * FROM products WHERE branch_id=? OR branch_id IS NULL','i',[$saleBranch]) as $product)$stocks[]=['id'=>(int)$product['id'],'stock'=>RecipeInventory::availability($product,(int)$saleBranch),'threshold'=>(int)$product['low_stock_threshold']];
+        }
+        echo json_encode(['success'=>true,'payment'=>$result,'request_key'=>$_SESSION['pos_checkout_key'],'updated_stocks'=>$stocks]);exit;
+
     case 'load':
         // Just return current cart state
         break;

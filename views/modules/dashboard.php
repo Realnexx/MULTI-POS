@@ -235,6 +235,12 @@ ob_start();
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
+        gap: 12px;
+    }
+
+    .aurora-card-header > div:first-child {
+        flex: 1 1 0%;
+        min-width: 0;
     }
 
     .aurora-card-title {
@@ -262,73 +268,132 @@ ob_start();
     }
 
     .dash-timeline-item {
-        display: flex;
-        gap: 12px;
-        align-items: flex-start;
-        padding-bottom: 18px;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        column-gap: 12px;
+        align-items: start;
+        padding-bottom: 16px;
         position: relative;
+    }
+
+    .dash-timeline-item:last-child {
+        padding-bottom: 0;
     }
 
     .dash-timeline-item:not(:last-child)::before {
         content: '';
         position: absolute;
         left: 16px;
-        top: 28px;
+        top: 36px;
         width: 2px;
-        bottom: 0;
-        background: #e5eaef;
+        bottom: 2px;
+        background: #e6ecf5;
+        border-radius: 2px;
     }
 
     .dash-tl-dot {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.8rem;
+        font-size: 1rem;
         font-weight: 700;
+        position: relative;
+        z-index: 1;
     }
 
     .dash-tl-dot.success {
-        background: rgba(19, 222, 185, 0.12);
-        color: #13deb9;
+        background: #e6fbf7;
+        color: #0fb68c;
+        border: 1px solid #c5f3e9;
     }
 
     .dash-tl-dot.warning {
-        background: rgba(255, 174, 31, 0.12);
-        color: #ffae1f;
+        background: #fff8e6;
+        color: #d99000;
+        border: 1px solid #fde6b0;
     }
 
     .dash-tl-dot.danger {
-        background: rgba(250, 84, 84, 0.12);
-        color: #fa5454;
+        background: #fef2f2;
+        color: #e53e3e;
+        border: 1px solid #fbd5d5;
     }
 
     .dash-tl-dot.primary {
-        background: rgba(93, 135, 255, 0.12);
-        color: #5d87ff;
+        background: #eef4ff;
+        color: #4f7cff;
+        border: 1px solid #d8e6ff;
+    }
+
+    .dash-tl-content {
+        min-width: 0;
+        background: #f8fafd;
+        border: 1px solid #edf2f8;
+        border-radius: 12px;
+        padding: 10px 12px;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .dash-timeline-item:hover .dash-tl-content {
+        background: #f2f6ff;
+        border-color: #dce7fa;
+    }
+
+    .dash-tl-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 3px;
     }
 
     .dash-tl-content h6 {
         font-size: 0.82rem;
         font-weight: 700;
-        color: #2a3547;
-        margin-bottom: 2px;
+        color: #1e293b;
+        margin-bottom: 0;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
     }
 
     .dash-tl-content p {
         font-size: 0.76rem;
-        color: #7c8fac;
-        margin-bottom: 0;
+        color: #5a6a85;
+        margin-bottom: 6px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+
+    .dash-tl-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: 5px;
+        border-top: 1px dashed #e5ecf4;
+    }
+
+    .dash-tl-user {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.71rem;
+        font-weight: 600;
+        color: #64748b;
     }
 
     .dash-tl-time {
-        font-size: 0.72rem;
-        color: #b0b7c3;
+        font-size: 0.69rem;
+        font-weight: 600;
+        color: #8c9bae;
         white-space: nowrap;
-        padding-top: 5px;
+        font-variant-numeric: tabular-nums;
     }
 
     /* Transactions table */
@@ -341,19 +406,32 @@ ob_start();
     .dash-table thead th {
         font-size: 0.7rem;
         font-weight: 700;
-        color: #9eaac7;
+        color: #7c8fac;
         text-transform: uppercase;
-        letter-spacing: 0.8px;
-        padding: 10px 14px;
-        border-bottom: 1px solid #f0f3fa;
+        letter-spacing: 0.7px;
+        padding: 12px 14px;
+        background: #f8fafd;
+        border-top: 1px solid #edf2f8;
+        border-bottom: 1px solid #edf2f8;
         white-space: nowrap;
     }
 
+    .dash-table thead th:first-child {
+        border-top-left-radius: 10px;
+        border-bottom-left-radius: 10px;
+    }
+
+    .dash-table thead th:last-child {
+        border-top-right-radius: 10px;
+        border-bottom-right-radius: 10px;
+    }
+
     .dash-table tbody td {
-        padding: 13px 14px;
-        border-bottom: 1px solid #f8f9fc;
+        padding: 14px;
+        border-bottom: 1px solid #f1f5f9;
         font-size: 0.83rem;
         vertical-align: middle;
+        transition: background-color 0.15s ease;
     }
 
     .dash-table tbody tr:last-child td {
@@ -361,21 +439,46 @@ ob_start();
     }
 
     .dash-table tbody tr:hover td {
-        background: #fafbff;
+        background: #f8fbff;
     }
 
     .ticket-id {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        background: #5d87ff22;
-        color: #5d87ff;
+        min-width: 40px;
+        height: 38px;
+        padding: 0 8px;
+        border-radius: 11px;
+        background: #eef4ff;
+        border: 1px solid #dce8ff;
+        color: #4f7cff;
         font-weight: 800;
         font-size: 0.75rem;
         flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .payment-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #f0f5ff;
+        border: 1px solid #e0ebff;
+        color: #4a72e8;
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .tx-total-amount {
+        font-weight: 800;
+        color: #1e293b;
+        font-size: 0.92rem;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.2px;
     }
 
     /* Status badges */
@@ -387,6 +490,7 @@ ob_start();
         border-radius: 50px;
         font-size: 0.74rem;
         font-weight: 700;
+        white-space: nowrap;
     }
 
     .status-pill.completed {
@@ -419,14 +523,17 @@ ob_start();
         align-items: center;
         gap: 14px;
         background: #f8faff;
+        border: 1px solid #edf2fa;
         border-radius: 14px;
         padding: 14px 16px;
         transition: all 0.2s ease;
+        min-width: 0;
     }
 
     .rank-card:hover {
-        background: #eef2ff;
-        transform: translateX(4px);
+        background: #eef4ff;
+        border-color: #dbe6ff;
+        transform: translateX(3px);
     }
 
     .rank-badge {
@@ -471,6 +578,7 @@ ob_start();
         background: #fff9f9;
         border: 1px solid #fde8e8;
         transition: all 0.2s;
+        min-width: 0;
     }
 
     .stock-alert-card:hover {
@@ -490,11 +598,469 @@ ob_start();
         --bs-gutter-x: 20px;
         --bs-gutter-y: 20px;
     }
+
+    /* Filter Modal Trigger & Quick Presets */
+    .dash-scope-chip {
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.18s ease;
+        user-select: none;
+    }
+
+    .dash-scope-chip:hover {
+        transform: translateY(-1px);
+        border-color: rgba(93, 135, 255, 0.3);
+    }
+
+    .btn-filter-modal {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #f0f5ff;
+        border: 1px solid #d5e3ff;
+        color: #4169e1;
+        border-radius: 50px;
+        padding: 6px 14px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        transition: all 0.2s ease;
+    }
+
+    .btn-filter-modal:hover,
+    .btn-filter-modal:focus {
+        background: #e1ecff;
+        color: #2f56d6;
+        border-color: #b8d0ff;
+    }
+
+    .btn-filter-modal .filter-active-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #13deb9;
+        box-shadow: 0 0 0 2px #ffffff;
+    }
+
+    .dash-filter-modal .modal-content {
+        border-radius: 20px;
+        border: 1px solid #e2eaf3;
+        box-shadow: 0 18px 50px rgba(23, 52, 78, 0.16);
+        overflow: hidden;
+    }
+
+    .dash-filter-modal .modal-header {
+        padding: 18px 22px 14px;
+        background: #f8fbff;
+        border-bottom: 1px solid #e9eff6;
+    }
+
+    .dash-filter-modal .modal-body {
+        padding: 20px 22px;
+    }
+
+    .dash-filter-modal .modal-footer {
+        padding: 14px 22px;
+        background: #fafcff;
+        border-top: 1px solid #e9eff6;
+        gap: 8px;
+    }
+
+    .dash-preset-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    .dash-preset-btn {
+        background: #f2f6fc;
+        border: 1px solid #dde6f2;
+        color: #52657a;
+        border-radius: 50px;
+        padding: 4px 11px;
+        font-size: 0.73rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .dash-preset-btn:hover,
+    .dash-preset-btn.active {
+        background: #eef4ff;
+        border-color: #5d87ff;
+        color: #4169e1;
+    }
+
+    /* ================================================================
+       MOBILE & SMALL SCREEN ENHANCEMENTS + TABLE-TO-CARD REFLOW
+       ================================================================ */
+    @media (max-width: 991.98px) {
+        .dash-page-title {
+            font-size: 1.35rem;
+        }
+
+        .aurora-card-header {
+            padding: 18px 18px 0 18px;
+        }
+
+        .aurora-card-body {
+            padding: 16px 18px 18px 18px;
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .row.g-aurora {
+            --bs-gutter-x: 12px;
+            --bs-gutter-y: 14px;
+        }
+
+        /* Compact Page Header on Mobile */
+        .dash-page-header {
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid #e5ecf2;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(41, 75, 96, 0.04);
+            margin-top: 0 !important;
+            margin-bottom: 12px !important;
+            gap: 8px !important;
+        }
+
+        .dash-badge-pill,
+        .dash-page-subtitle {
+            display: none !important;
+        }
+
+        .dash-page-header > div:first-child {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 8px;
+        }
+
+        .dash-page-title {
+            font-size: 1.12rem;
+            margin-bottom: 0;
+            line-height: 1.25;
+        }
+
+        .dash-page-header > div:last-child {
+            width: 100%;
+            padding-top: 8px;
+            border-top: 1px solid #eff3f8;
+            gap: 6px !important;
+        }
+
+        .dash-page-header .dash-scope-chip {
+            font-size: 0.72rem !important;
+            padding: 4px 10px !important;
+            max-width: 135px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dash-page-header .btn-filter-modal {
+            padding: 5px 11px;
+            font-size: 0.74rem;
+            min-height: 32px;
+        }
+
+        .dash-page-header .btn-open-pos {
+            margin-left: auto !important;
+            padding: 5px 12px !important;
+            font-size: 0.75rem !important;
+            min-height: 32px;
+        }
+
+        /* Hide inline filter card on mobile — handled by modal */
+        .filter-card {
+            display: none !important;
+        }
+
+        /* Bottom-sheet Filter Modal on Mobile */
+        .dash-filter-modal {
+            padding: 0 !important;
+        }
+
+        .dash-filter-modal .modal-dialog {
+            position: fixed;
+            inset: auto 0 0 0;
+            margin: 0 !important;
+            width: 100%;
+            max-width: none;
+            height: auto;
+        }
+
+        .dash-filter-modal.fade .modal-dialog {
+            transform: translateY(100%);
+            transition: transform 0.26s cubic-bezier(0.22, 0.7, 0.25, 1);
+        }
+
+        .dash-filter-modal.show .modal-dialog {
+            transform: translateY(0);
+        }
+
+        .dash-filter-modal .modal-content {
+            border-radius: 22px 22px 0 0;
+            border: 0;
+            max-height: 90dvh;
+            box-shadow: 0 -12px 42px rgba(23, 52, 78, 0.18);
+        }
+
+        .dash-filter-modal .modal-header {
+            position: relative;
+            padding: 24px 18px 12px;
+        }
+
+        .dash-filter-modal .modal-header::before {
+            content: '';
+            position: absolute;
+            top: 9px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 38px;
+            height: 4px;
+            border-radius: 4px;
+            background: #cbd5e1;
+        }
+
+        .dash-filter-modal .modal-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+        }
+
+        .dash-filter-modal .modal-footer {
+            padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .dash-filter-modal .form-select-solid,
+        .dash-filter-modal .form-control-solid,
+        .dash-filter-modal .modal-footer .btn,
+        .dash-filter-modal .modal-footer .btn-clear-filter {
+            min-height: 44px;
+        }
+
+        /* Recent Transactions: Table -> Card Layout */
+        .dash-tx-table-wrap {
+            overflow: visible !important;
+        }
+
+        .dash-table,
+        .dash-table tbody {
+            display: block;
+            width: 100%;
+        }
+
+        .dash-table thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            clip-path: inset(50%);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .dash-table tbody {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .dash-table tbody tr.dash-tx-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                "ticket status"
+                "cashier payment"
+                "total total";
+            gap: 12px;
+            padding: 15px 16px;
+            background: linear-gradient(145deg, #ffffff 60%, #f9fbff 100%);
+            border: 1px solid #e2eaf3;
+            border-radius: 16px;
+            box-shadow: 0 4px 14px rgba(23, 52, 78, 0.04);
+            align-items: center;
+        }
+
+        .dash-table tbody tr.dash-tx-row td,
+        .dash-table tbody tr.dash-tx-row:hover td {
+            display: block;
+            padding: 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            text-align: left !important;
+            min-width: 0;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Ticket"] {
+            grid-area: ticket;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Status"] {
+            grid-area: status;
+            justify-self: end;
+            align-self: start;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Cashier & Branch"] {
+            grid-area: cashier;
+            padding-top: 10px !important;
+            border-top: 1px dashed #e6edf5 !important;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Payment"] {
+            grid-area: payment;
+            justify-self: end;
+            text-align: right !important;
+            padding-top: 10px !important;
+            border-top: 1px dashed #e6edf5 !important;
+            width: 100%;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Cashier & Branch"]::before,
+        .dash-table tbody tr.dash-tx-row td[data-label="Payment"]::before {
+            content: attr(data-label);
+            display: block;
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #8c9bae;
+            margin-bottom: 4px;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Total"] {
+            grid-area: total;
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px !important;
+            background: #f3f7ff !important;
+            border: 1px solid #e1ebff !important;
+            border-radius: 11px;
+            margin-top: 2px;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Total"]::before {
+            content: attr(data-label);
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #5a6a85;
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Total"] .tx-total-amount {
+            color: #4169e1;
+            font-size: 1rem;
+        }
+
+        .dash-table tbody tr.dash-empty-row,
+        .dash-table tbody tr.dash-empty-row td {
+            display: block;
+            width: 100%;
+            text-align: center !important;
+        }
+
+        .dash-table tbody tr.dash-empty-row td {
+            border: 1px dashed #dce5f0 !important;
+            border-radius: 14px;
+            background: #fafcff !important;
+        }
+
+        /* Compact KPI Cards on Mobile 2-Column Grid */
+        .kpi-card .card-body {
+            padding: 14px !important;
+        }
+
+        .kpi-icon-wrap {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            font-size: 1.15rem;
+        }
+
+        .kpi-value {
+            font-size: clamp(1.15rem, 4.5vw, 1.5rem);
+            overflow-wrap: anywhere;
+        }
+
+        .kpi-label {
+            font-size: 0.68rem;
+            letter-spacing: 0.3px;
+        }
+
+        .kpi-trend {
+            font-size: 0.68rem;
+            padding: 2px 8px;
+        }
+
+        /* Timeline & Rank Card Responsive Refinements */
+        .dash-timeline-item {
+            grid-template-columns: 32px minmax(0, 1fr);
+            column-gap: 10px;
+            padding-bottom: 12px;
+        }
+
+        .dash-timeline-item:not(:last-child)::before {
+            left: 15px;
+            top: 34px;
+        }
+
+        .dash-tl-dot {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            font-size: 0.95rem;
+        }
+
+        .dash-tl-content {
+            padding: 9px 11px;
+        }
+
+        .stock-alert-card,
+        .rank-card {
+            padding: 12px 14px;
+            gap: 10px;
+        }
+
+        .stock-alert-card .flex-fill,
+        .rank-card .flex-fill {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .dash-table tbody tr.dash-tx-row {
+            grid-template-columns: 1fr;
+            grid-template-areas:
+                "ticket"
+                "status"
+                "cashier"
+                "payment"
+                "total";
+        }
+
+        .dash-table tbody tr.dash-tx-row td[data-label="Status"],
+        .dash-table tbody tr.dash-tx-row td[data-label="Payment"] {
+            justify-self: start;
+            text-align: left !important;
+        }
+    }
 </style>
 
 
 <div class="dash-wrapper pb-2">
 
+    <?php $has_active_filters = !empty($_GET['date_range']) || ($current_branch !== 'all' && !empty($all_branches)); ?>
     <!-- ============ CLEAN PAGE HEADER (No Glassmorphism) ============ -->
     <div
         class="dash-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4">
@@ -505,24 +1071,45 @@ ob_start();
             </div>
             <h2 class="dash-page-title">Good
                 <?= (date('H') < 12) ? 'Morning' : ((date('H') < 17) ? 'Afternoon' : 'Evening') ?>, <?= $user_first ?>
-                </h2>
+            </h2>
             <p class="dash-page-subtitle">Here's your store's performance snapshot and operations summary for today.</p>
         </div>
 
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <span
-                class="badge bg-light-primary text-primary fw-semibold px-3 py-2 rounded-pill fs-2 d-inline-flex align-items-center gap-1">
+                class="badge bg-light-primary text-primary fw-semibold px-3 py-2 rounded-pill fs-2 d-inline-flex align-items-center gap-1 dash-scope-chip"
+                role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#dashboardFilterModal"
+                title="Tap to filter branch or date">
                 <iconify-icon icon="solar:shop-2-bold" class="fs-4"></iconify-icon>
-                <?= $display_branch ?>
+                <span><?= $display_branch ?></span>
             </span>
             <span
-                class="badge bg-light-info text-info fw-semibold px-3 py-2 rounded-pill fs-2 d-inline-flex align-items-center gap-1">
+                class="badge bg-light-info text-info fw-semibold px-3 py-2 rounded-pill fs-2 d-inline-flex align-items-center gap-1 dash-scope-chip"
+                role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#dashboardFilterModal"
+                title="Tap to filter date range">
                 <iconify-icon icon="solar:calendar-line-duotone" class="fs-4"></iconify-icon>
-                <?= $display_date ?>
+                <span><?= $display_date ?></span>
             </span>
+            <button type="button" class="btn-filter-modal d-inline-flex d-md-none"
+                data-bs-toggle="modal" data-bs-target="#dashboardFilterModal"
+                aria-label="Open dashboard filters">
+                <iconify-icon icon="solar:filter-bold-duotone" class="fs-4"></iconify-icon>
+                <span>Filter</span>
+                <?php if ($has_active_filters): ?>
+                    <span class="filter-active-dot" aria-hidden="true"></span>
+                <?php endif; ?>
+            </button>
+            <?php if ($has_active_filters): ?>
+                <a href="<?= url('?route=dashboard') ?>"
+                    class="btn btn-sm btn-light text-secondary rounded-pill px-2 py-1 d-inline-flex d-md-none align-items-center gap-1"
+                    style="font-size:0.72rem;font-weight:700;border:1px solid #dfe5ef;"
+                    title="Reset filters">
+                    <iconify-icon icon="solar:restart-bold-duotone"></iconify-icon>
+                </a>
+            <?php endif; ?>
             <?php if (User::has_permission($_SESSION['user']['id'] ?? 0, 'access_pos')): ?>
                 <a href="<?= url('?route=pos') ?>"
-                    class="btn btn-primary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm ms-md-2"
+                    class="btn btn-primary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm ms-md-2 btn-open-pos"
                     title="Launch POS Terminal">
                     <iconify-icon icon="solar:calculator-minimalistic-line-duotone" class="fs-5"></iconify-icon>
                     <span>Open POS</span>
@@ -531,7 +1118,7 @@ ob_start();
         </div>
     </div>
 
-    <!-- ============ FILTER CONTROLS (Clean Solid Style, No Glassmorphism) ============ -->
+    <!-- ============ FILTER CONTROLS (Desktop Inline) ============ -->
     <div class="filter-card p-4 mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <div class="d-flex align-items-center gap-2">
@@ -552,7 +1139,7 @@ ob_start();
                         </label>
                         <select name="branch" id="branch-select" class="form-select form-select-solid"
                             onchange="this.form.submit()">
-                            <option value="all" <?= ($current_branch === 'all') ? 'selected' : '' ?>>All Branches</option>
+                            <?php if(User::is_superadmin($_SESSION['user']['id'])): ?><option value="all" <?= ($current_branch === 'all') ? 'selected' : '' ?>>All Branches</option><?php endif; ?>
                             <?php foreach ($all_branches as $b): ?>
                                 <option value="<?= (int)$b['id'] ?>" <?= ((string)$current_branch === (string)$b['id']) ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($b['name']) ?>
@@ -580,7 +1167,7 @@ ob_start();
                         <iconify-icon icon="solar:check-read-linear" class="fs-4"></iconify-icon>
                         <span>Apply</span>
                     </button>
-                    <?php if (!empty($_GET['date_range']) || ($current_branch !== 'all' && !empty($all_branches))): ?>
+                    <?php if ($has_active_filters): ?>
                         <a href="<?= url('?route=dashboard') ?>"
                             class="btn-clear-filter px-3 py-2 w-100 d-flex align-items-center justify-content-center gap-1 text-decoration-none"
                             title="Reset all filters">
@@ -591,6 +1178,89 @@ ob_start();
                 </div>
             </div>
         </form>
+    </div>
+
+    <!-- ============ FILTER DASHBOARD MODAL (Mobile Bottom-Sheet & Quick Filter Dialog) ============ -->
+    <div class="modal fade dash-filter-modal" id="dashboardFilterModal" tabindex="-1" aria-labelledby="dashboardFilterModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="GET" action="<?= url('?route=dashboard') ?>" id="dashboard-modal-filter-form">
+                    <input type="hidden" name="route" value="dashboard">
+                    <div class="modal-header">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="d-inline-flex align-items-center justify-content-center rounded-3"
+                                style="width:36px;height:36px;background:#eef4ff;color:#4169e1;">
+                                <iconify-icon icon="solar:filter-bold-duotone" class="fs-5"></iconify-icon>
+                            </div>
+                            <div>
+                                <h6 class="modal-title fw-bold text-dark mb-0" id="dashboardFilterModalLabel">Filter Dashboard</h6>
+                                <div class="text-muted" style="font-size:0.74rem;">Scope metrics by branch &amp; date range</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex flex-column gap-3">
+                            <?php if (!empty($all_branches)): ?>
+                                <div>
+                                    <label class="filter-label" for="modal-branch-select">
+                                        <iconify-icon icon="solar:shop-2-line-duotone"></iconify-icon>
+                                        <span>Branch</span>
+                                    </label>
+                                    <select name="branch" id="modal-branch-select" class="form-select form-select-solid">
+                                        <?php if(User::is_superadmin($_SESSION['user']['id'])): ?>
+                                            <option value="all" <?= ($current_branch === 'all') ? 'selected' : '' ?>>All Branches</option>
+                                        <?php endif; ?>
+                                        <?php foreach ($all_branches as $b): ?>
+                                            <option value="<?= (int)$b['id'] ?>" <?= ((string)$current_branch === (string)$b['id']) ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($b['name']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            <?php else: ?>
+                                <input type="hidden" name="branch" value="<?= htmlspecialchars($selected_branch) ?>">
+                            <?php endif; ?>
+
+                            <div>
+                                <label class="filter-label" for="modal-date-range-picker">
+                                    <iconify-icon icon="solar:calendar-line-duotone"></iconify-icon>
+                                    <span>Date Range</span>
+                                </label>
+                                <input type="text" name="date_range" id="modal-date-range-picker"
+                                    class="form-control form-control-solid"
+                                    placeholder="Select date period (e.g. Sep 1 to Sep 7)..."
+                                    value="<?= htmlspecialchars($_GET['date_range'] ?? '') ?>" readonly>
+                                <div class="dash-preset-pills" aria-label="Quick date presets">
+                                    <button type="button" class="dash-preset-btn" data-preset="today">Today</button>
+                                    <button type="button" class="dash-preset-btn" data-preset="7d">Last 7 Days</button>
+                                    <button type="button" class="dash-preset-btn" data-preset="month">This Month</button>
+                                    <button type="button" class="dash-preset-btn" data-preset="30d">Last 30 Days</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <?php if ($has_active_filters): ?>
+                            <a href="<?= url('?route=dashboard') ?>"
+                                class="btn-clear-filter px-3 py-2 flex-fill d-flex align-items-center justify-content-center gap-1 text-decoration-none">
+                                <iconify-icon icon="solar:restart-bold-duotone"></iconify-icon>
+                                <span>Reset</span>
+                            </a>
+                        <?php else: ?>
+                            <button type="button" class="btn-clear-filter px-3 py-2 flex-fill" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                        <?php endif; ?>
+                        <button type="submit"
+                            class="btn btn-primary rounded-pill px-4 py-2 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1 shadow-sm">
+                            <iconify-icon icon="solar:check-read-linear" class="fs-4"></iconify-icon>
+                            <span>Apply Filters</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <?php $operations_section='summary';require __DIR__.'/../partials/dashboard_operations.php'; ?>
@@ -736,9 +1406,9 @@ ob_start();
                     </div>
                 </div>
                 <div class="aurora-card-body pt-2">
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3 flex-wrap flex-sm-nowrap">
                         <div id="order-donut-chart" style="min-width:130px;"></div>
-                        <div class="d-flex flex-column gap-2" style="font-size:0.8rem;">
+                        <div class="d-flex flex-column gap-2 flex-fill" style="font-size:0.8rem;min-width:140px;">
                             <div class="d-flex align-items-center gap-2">
                                 <span
                                     style="width:10px;height:10px;background:#13deb9;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
@@ -794,7 +1464,8 @@ ob_start();
                         <div class="aurora-card-subtitle">Recent actions &amp; events · Philippine time (UTC+8)</div>
                     </div>
                     <?php if(User::has_permission($_SESSION['user']['id'],'view_activity_logs')): ?><a href="<?= url('?route=admin/activity_logs') ?>"
-                        class="text-primary fw-semibold text-decoration-none" style="font-size:0.8rem;">View All</a><?php endif; ?>
+                        class="btn btn-sm btn-light-primary text-primary rounded-pill px-3 flex-shrink-0 text-decoration-none"
+                        style="font-size:0.76rem;font-weight:700;">View All</a><?php endif; ?>
                 </div>
                 <div class="aurora-card-body">
                     <div>
@@ -810,26 +1481,32 @@ ob_start();
                                     $act_action = strtolower($act['action'] ?? '');
                                     if (stripos($act_action, 'delete') !== false || stripos($act_action, 'cancel') !== false)
                                         $dot = 'danger';
-                                    elseif (stripos($act_action, 'update') !== false || stripos($act_action, 'edit') !== false)
+                                    elseif (stripos($act_action, 'update') !== false || stripos($act_action, 'edit') !== false || stripos($act_action, 'save') !== false || stripos($act_action, 'close') !== false)
                                         $dot = 'warning';
-                                    elseif (stripos($act_action, 'create') !== false || stripos($act_action, 'sale') !== false || stripos($act_action, 'checkout') !== false || stripos($act_action, 'add') !== false)
+                                    elseif (stripos($act_action, 'create') !== false || stripos($act_action, 'sale') !== false || stripos($act_action, 'checkout') !== false || stripos($act_action, 'add') !== false || stripos($act_action, 'complete') !== false || stripos($act_action, 'open') !== false)
                                         $dot = 'success';
                                     else
                                         $dot = 'primary';
                                     $icon_map = ['success' => 'solar:check-circle-bold-duotone', 'danger' => 'solar:trash-bin-trash-bold-duotone', 'warning' => 'solar:pen-new-square-bold-duotone', 'primary' => 'solar:info-circle-bold-duotone'];
+                                    $ts = strtotime($act['created_at']);
                                     ?>
                                     <li class="dash-timeline-item">
                                         <div class="dash-tl-dot <?= $dot ?>">
                                             <iconify-icon icon="<?= $icon_map[$dot] ?>"></iconify-icon>
                                         </div>
-                                        <div class="dash-tl-content flex-fill">
-                                            <h6><?= htmlspecialchars($act['action']) ?></h6>
-                                            <p><?= htmlspecialchars(mb_strimwidth($act['description'] ?? 'Activity logged', 0, 55, '…')) ?>
-                                            </p>
-                                            <span class="dash-tl-time">by
-                                                <?= htmlspecialchars($act['user_name'] ?? 'System') ?></span>
+                                        <div class="dash-tl-content">
+                                            <div class="dash-tl-top">
+                                                <h6><?= htmlspecialchars(ucfirst($act['action'])) ?></h6>
+                                            </div>
+                                            <p><?= htmlspecialchars(mb_strimwidth($act['description'] ?? 'Activity logged', 0, 68, '…')) ?></p>
+                                            <div class="dash-tl-meta">
+                                                <span class="dash-tl-user">
+                                                    <iconify-icon icon="solar:user-rounded-line-duotone"></iconify-icon>
+                                                    <span>by <?= htmlspecialchars($act['user_name'] ?? 'System') ?></span>
+                                                </span>
+                                                <span class="dash-tl-time"><?= date('M d, Y · h:i:s A', $ts) ?> PHT</span>
+                                            </div>
                                         </div>
-                                        <div class="dash-tl-time ms-2"><?= date('M d, Y', strtotime($act['created_at'])) . '<br>' . date('h:i:s A', strtotime($act['created_at'])) . ' PHT' ?></div>
                                     </li>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -856,7 +1533,7 @@ ob_start();
                     </div>
                 </div>
                 <div class="aurora-card-body pt-2">
-                    <div class="table-responsive">
+                    <div class="table-responsive dash-tx-table-wrap">
                         <table class="dash-table">
                             <thead>
                                 <tr>
@@ -869,7 +1546,7 @@ ob_start();
                             </thead>
                             <tbody>
                                 <?php if (empty($recent_sales)): ?>
-                                    <tr>
+                                    <tr class="dash-empty-row">
                                         <td colspan="5" class="text-center py-5" style="font-size:0.82rem;color:#9eaac7;">No
                                             transactions recorded for this period.</td>
                                     </tr>
@@ -884,8 +1561,8 @@ ob_start();
                                             $pill_class = 'pending';
                                         }
                                         ?>
-                                        <tr>
-                                            <td>
+                                        <tr class="dash-tx-row">
+                                            <td data-label="Ticket">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <div class="ticket-id">#<?= substr((string) $s['id'], -3) ?></div>
                                                     <div>
@@ -897,7 +1574,7 @@ ob_start();
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="Cashier &amp; Branch">
                                                 <div style="font-weight:600;font-size:0.82rem;color:#2a3547;">
                                                     <?= htmlspecialchars($s['cashier_name'] ?? 'Staff') ?>
                                                 </div>
@@ -905,17 +1582,16 @@ ob_start();
                                                     <?= htmlspecialchars($s['branch_name'] ?? 'Main') ?>
                                                 </div>
                                             </td>
-                                            <td>
-                                                <span
-                                                    style="background:#f0f4ff;color:#5d87ff;border-radius:8px;padding:3px 10px;font-size:0.74rem;font-weight:600;">
+                                            <td data-label="Payment">
+                                                <span class="payment-badge">
                                                     <?= htmlspecialchars($s['payment_method'] ?? 'Cash') ?>
                                                 </span>
                                             </td>
-                                            <td><span
+                                            <td data-label="Status"><span
                                                     class="status-pill <?= $pill_class ?>"><?= ucfirst($s['status'] ?? 'Completed') ?></span>
                                             </td>
-                                            <td class="text-end">
-                                                <div style="font-weight:800;color:#5d87ff;font-size:0.9rem;">
+                                            <td data-label="Total" class="text-end">
+                                                <div class="tx-total-amount">
                                                     ₱<?= number_format($s['final_amount'], 2) ?></div>
                                             </td>
                                         </tr>
@@ -1084,7 +1760,7 @@ ob_start();
             tooltip: { theme: 'dark', x: { show: false }, y: { formatter: v => '₱' + Number(v).toLocaleString() } }
         }).render();
 
-        // 4. Flatpickr date range
+        // 4. Flatpickr date range (Desktop inline + Modal)
         if (typeof flatpickr !== 'undefined') {
             flatpickr('#date-range-picker', {
                 mode: 'range',
@@ -1094,6 +1770,34 @@ ob_start();
                 onClose: function (dates, str) {
                     if (str) document.getElementById('dashboard-filter-form').submit();
                 }
+            });
+
+            const modalPicker = flatpickr('#modal-date-range-picker', {
+                mode: 'range',
+                dateFormat: 'Y-m-d',
+                altInput: true,
+                altFormat: 'M j, Y'
+            });
+
+            document.querySelectorAll('.dash-preset-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.dash-preset-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const now = new Date();
+                    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    let start = new Date(end);
+                    const preset = btn.getAttribute('data-preset');
+                    if (preset === '7d') {
+                        start.setDate(end.getDate() - 6);
+                    } else if (preset === '30d') {
+                        start.setDate(end.getDate() - 29);
+                    } else if (preset === 'month') {
+                        start = new Date(end.getFullYear(), end.getMonth(), 1);
+                    }
+                    if (modalPicker) {
+                        modalPicker.setDate([start, end], true);
+                    }
+                });
             });
         }
     });

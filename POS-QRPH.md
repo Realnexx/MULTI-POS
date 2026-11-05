@@ -1,0 +1,44 @@
+# POS QR Ph payments
+
+## Installation
+
+Upload the updated application files and install `tools/migrations/20261105-pos-qrph.sql`, followed by `tools/migrations/20261105-payment-security.sql`, in the same database as the application. This is the SQL file to import through phpMyAdmin; do not import the PHP runner. Back up the database before production deployment.
+
+With terminal access, run `php tools/migrate-payment-security.php --apply` instead. It creates payment security storage and seeds payment permissions once without changing existing sales or physical stock. Do not import PHP runners through phpMyAdmin. Keep the existing `config/paymongo.key` on the server; it encrypts credentials for outstanding payments.
+
+In System Settings → PayMongo, save the merchant's matching test public and secret keys, enable the gateway, explicitly select **Authorized POS branches for this merchant**, and synchronize available methods. Resynchronize after this upgrade so the webhook subscribes to QR Ph events. No branch is implicitly authorized to use a merchant account; new branches and changed API keys require a new explicit binding by Superadmin. QR Ph must be available for that merchant. Test payments can be enabled over HTTP, including localhost. Automatic webhook registration is skipped on HTTP; use cashier polling or the CLI worker for confirmation. Live activation still requires a publicly reachable HTTPS site. Live acceptance requires an activated PayMongo account with QR Ph and live keys. This integration uses one configured merchant account. Only select branches belonging to that merchant. Independent business owners need their own merchant account/configuration; this update does not automatically provision or select multiple PayMongo accounts. Outstanding attempts retain their original encrypted API/signing credentials and environment. Settings may be updated for new checkouts without deleting or releasing old attempts. Keep the original merchant keys and webhooks valid until those attempts are resolved; do not revoke old keys at PayMongo while payments remain pending.
+
+## Cashier and customer
+
+1. Extend the desktop to the spare monitor in the operating system's display settings.
+2. Open the POS, unlock/open the cashier drawer if required, and prepare the order.
+3. Choose **QR Ph**, then **Generate QR Ph payment** or **Open customer display**. Allow the pop-up if the browser blocks it.
+4. Move the customer window onto the spare monitor and choose **Full screen**. The browser requires this placement/fullscreen step; the app cannot silently control another monitor.
+5. The customer scans the exact-amount QR using a supported banking or e-wallet app. Keep the cashier page open and connected. It checks PayMongo every five seconds and the customer window checks local status every three seconds.
+6. When the provider confirms payment, the server validates its reference, amount, PHP currency, merchant mode, QR Ph source, and POS metadata. It then records the sale, consumes stock once, and records an electronic payment on the original drawer. The receipt opens for the cashier and the customer sees confirmation.
+
+Test codes are explicitly labeled **TEST MODE**. Follow PayMongo's simulation procedure. PayMongo warns that scanning a test QR with a real banking app can still process a real transaction; do not scan/pay test QR codes with real banking or e-wallet apps. Use the provider's test simulation instead. Verify a test payment, cancellation, refresh, and a small authorized live payment before operational use. No live charge was made during development.
+
+## Recovery
+
+Payments persist in the database across refreshes. Cart changes and other payment methods are blocked while an attempt is unresolved. Reopening the POS resumes that cashier's payment, and retries reuse the same provider creation key. Use **Check payment** after a connection interruption. **Cancel payment** unlocks the cart only after PayMongo confirms cancellation; closing the modal/window does not cancel a payment. QR codes expire after 30 minutes by default; an expired code alone does not prove the underlying intent was cancelled.
+
+Signed PayMongo webhooks can complete settlement without a browser session. The endpoint validates the merchant signing secret, five-minute signature timestamp tolerance, test/live mode, event ID, and duplicate payload consistency, then verifies the payment directly with the original merchant credentials. Events are durably recorded before settlement and can be recovered by the CLI worker. The customer screen never completes a sale and never receives API credentials.
+
+Stock is reserved transactionally before QR creation. Reservations reduce available inventory for other sales, preparation, adjustments, online orders, supplier returns and transfers. Related product configurations are protected while a payment is unresolved. Reservations survive browser refreshes and are released atomically on sale completion or provider-confirmed cancellation; QR image expiry alone never releases them. If an external/manual database change, financial policy change, or original-shift issue prevents settlement after funds were received, the payment becomes **review** with a “do not charge again” message. Use **POS → Payment Security** to inspect alerts and the append-only application audit, correct the cause and check the provider again. If the order cannot be fulfilled, refund it through PayMongo. Then use **Reconcile a completed full refund** with the `ref_…` reference, reason and your current password. A dedicated `reconcile_payment_refunds` permission and branch access are required. The server retrieves the refund from PayMongo and requires the same payment, full amount, PHP currency, environment and `succeeded` status. A tracked sale needs the reviewer's open drawer to record its electronic refund. Reconciliation is idempotent and never automatically returns prepared stock. Pending and partial refunds remain unresolved for manual reconciliation. Local refund buttons cannot falsely claim to return gateway funds. Do not delete payment records to bypass recovery.
+
+Implementation follows [PayMongo's QR Ph Payment Intent workflow](https://docs.paymongo.com/docs/payment-acceptance-qr-ph-api) and [Payment Intent cancellation API](https://docs.paymongo.com/reference/cancel-a-payment).
+
+## Scheduled reconciliation and alerts
+
+Schedule `php /absolute/project/path/tools/reconcile-pos-payments.php` every minute using the hosting provider's CLI scheduler (or Windows Task Scheduler locally). The script refuses HTTP execution. Keep it outside public cron URLs. If your hosting plan cannot run scheduled PHP CLI jobs, arrange a compatible worker host or hosting plan; cashier polling and signed webhooks still work, but automatic missed-event recovery needs this job.
+
+The worker retries unresolved provider verification, resumes ambiguous creation using the original idempotency keys, and attempts provider-confirmed cancellation of old unpaid attempts after approximately 31 minutes. A processing payment or provider error keeps the reservation and raises an alert. It never releases stock merely because time passed and never blindly creates a replacement intent after the idempotency safety window. Watch **Payment Security**: its heartbeat warns if the job has not run within five minutes. Alerts include mismatched provider data, conflicting/invalid webhooks, verification failures, unresolved payments, excessive requests and refund authentication failures.
+
+Limits are stored server-side for both account and direct client IP in fixed one-minute windows: creation 8/account and 30/IP; cancellation 6/account and 24/IP; status 30/account and 240/IP; manual reconciliation 15/account and 60/IP; refund reconciliation 5/account and 20/IP. Refreshing or clearing cookies does not reset them. HTTPS, CSRF protection, branch checks and existing login/PIN restrictions remain required.
+
+`view_payment_security`, `reconcile_payments` and `reconcile_payment_refunds` are seeded for existing Admin and Superadmin roles once. Administrators remain restricted to their assigned branches. Later migration/seeder runs preserve revoked payment permissions. Superadmin retains global oversight. Audit records do not include passwords, API keys, signing secrets, QR images or customer display tokens. Application controls cannot protect records against a database administrator or a compromised hosting account; protect backups and restrict database credentials separately.
+
+## Verification
+
+`php tools/tests/burger-integration.php --qrph-only` uses an isolated temporary database and mocked provider responses. The full integration suite includes these checks. Neither test command sends payments to PayMongo or changes the source business database.

@@ -26,7 +26,7 @@ $supplierForm=static function($s)use($esc,$hidden,$branches,$branch){
 ob_start(); ?>
 <link rel="stylesheet" href="<?= url('assets/css/purchasing.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/purchasing.css') ?>">
 <?php if($isSuppliers): ?><link rel="stylesheet" href="<?= url('assets/css/suppliers-responsive.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/suppliers-responsive.css') ?>"><?php endif; ?>
-<div class="purchase-page <?= $isSuppliers?'suppliers-page':'' ?>">
+<div class="purchase-page <?= $isSuppliers?'suppliers-page':'' ?>"><button type="button" class="workspace-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 <header class="purchase-heading"><div><span class="purchase-eyebrow">BRANCH PURCHASING</span><h1><?= $title ?></h1><p>Plan purchases, record deliveries and keep supplier costs traceable.</p></div><nav class="d-flex gap-2 flex-wrap" aria-label="Purchasing navigation">
 <?php if ($can('view_suppliers') || $can('manage_suppliers')): ?><a class="btn purchase-nav purchase-nav-suppliers" <?= $isSuppliers?'aria-current="page"':'' ?> href="<?= url('?route=inventory/suppliers') ?>"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Suppliers</a><?php endif; ?>
 <?php foreach (Purchasing::orderPermissions() as $p) if ($can($p)): ?><a class="btn purchase-nav purchase-nav-orders" <?= !$isSuppliers && !$isReport?'aria-current="page"':'' ?> href="<?= url('?route=inventory/purchases') ?>"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>Purchase orders</a><?php break; endif; ?>

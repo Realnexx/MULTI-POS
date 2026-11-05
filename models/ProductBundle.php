@@ -9,6 +9,7 @@ class ProductBundle {
   return RecipeInventory::atomic(function()use($id,$items){
    if(!$items||count($items)>50)throw new DomainException('Add between 1 and 50 package items.');
    $ids=[$id];foreach($items as $row)$ids[]=(int)($row['item_product_id']??0);RecipeInventory::lockProducts($ids);
+   require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
    $owner=RecipeInventory::product($id);if($owner['product_type']!=='combo')throw new DomainException('Select Combo / Bundle as the product type.');
    if(RecipeInventory::rows('SELECT id FROM product_batches WHERE product_id=? AND quantity<>0 LIMIT 1','i',[$id]))throw new DomainException('Reconcile existing package stock before configuring component-based inventory. Packages use their component stock.');
    if($owner['branch_id']===null&&!User::has_all_branch_access($_SESSION['user']['id']))throw new DomainException('Access to all branches is required to edit a shared package.');

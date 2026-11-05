@@ -152,12 +152,7 @@ $initial_alerts = $can_stock_alerts ? StockNotification::get_active_alerts(25, $
 <header class="app-header sticky-top">
   <nav class="navbar navbar-expand-lg navbar-light">
     <ul class="navbar-nav align-items-center">
-      <li class="nav-item d-block d-xl-none me-2">
-        <a class="header-icon-btn sidebartoggler" id="headerCollapse" href="javascript:void(0)" title="Toggle Sidebar">
-          <i class="ti ti-menu-2 fs-5"></i>
-        </a>
-      </li>
-      <li class="nav-item d-none d-lg-block">
+      <li class="nav-item d-none d-xl-block">
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-light-primary text-primary fw-semibold px-3 py-2 rounded-pill fs-2 d-inline-flex align-items-center">
             <iconify-icon icon="solar:shop-2-bold" class="me-1 fs-3"></iconify-icon>
@@ -170,8 +165,15 @@ $initial_alerts = $can_stock_alerts ? StockNotification::get_active_alerts(25, $
         </div>
       </li>
       <li class="mobile-header-brand">
-        <span class="mobile-header-name"><?= htmlspecialchars($sidebar_store_name ?? 'Workspace', ENT_QUOTES, 'UTF-8') ?></span>
-        <span class="mobile-header-branch"><?= htmlspecialchars($user_branch, ENT_QUOTES, 'UTF-8') ?></span>
+        <a href="<?= url(($can_view_dashboard ?? true) ? '?route=dashboard' : '?route=home') ?>" class="d-flex align-items-center gap-2 text-decoration-none min-w-0">
+          <?php if (!empty($sidebar_logo)): ?>
+            <img src="<?= url($sidebar_logo) ?>" alt="" class="mobile-header-logo" onerror="this.style.display='none'" />
+          <?php endif; ?>
+          <div class="d-flex flex-column min-w-0">
+            <span class="mobile-header-name"><?= htmlspecialchars($sidebar_store_name ?? 'Workspace', ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="mobile-header-branch"><?= htmlspecialchars($user_branch, ENT_QUOTES, 'UTF-8') ?></span>
+          </div>
+        </a>
       </li>
     </ul>
 

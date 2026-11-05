@@ -32,6 +32,8 @@ class Product
 
     public static function get_all_products($category_id = null, $search = null, $branch_id = null, $product_type = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $ctx=User::access_context($_SESSION['user']['id']); if($ctx['staff']&&!$ctx['global']) $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT p.*, c.name as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE 1=1";
         $params = [];
@@ -119,6 +121,8 @@ class Product
 
     public static function get_all_categories($branch_id = null, $sellable_only = false)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $ctx=User::access_context($_SESSION['user']['id']); if($ctx['staff']&&!$ctx['global']) $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $branch_join = $branch_id ? "AND (p.branch_id IS NULL OR p.branch_id = " . intval($branch_id) . ")" : "";
         $sellable_join = $sellable_only ? "AND p.is_sellable = 1 AND p.product_type != 'ingredient'" : "";
@@ -220,6 +224,9 @@ class Product
 
     public static function update($id, $category_id, $name, $sku, $barcode, $description, $price, $cost_price, $stock, $low_stock_threshold, $image_url, $status, $is_featured, $is_best_seller, $max_stock_threshold = 100, $branch_id = null, $product_type = 'simple', $track_stock = 1, $is_sellable = 1, $is_ingredient = 0, $inventory_type = 'stocked', $json_attributes = null, $unit_type = 'pc', $is_discountable = 1)
     {
+        return RecipeInventory::atomic(function()use($id,$category_id,$name,$sku,$barcode,$description,$price,$cost_price,$stock,$low_stock_threshold,$image_url,$status,$is_featured,$is_best_seller,$max_stock_threshold,$branch_id,$product_type,$track_stock,$is_sellable,$is_ingredient,$inventory_type,$json_attributes,$unit_type,$is_discountable){
+        RecipeInventory::lockProducts([$id]);
+        require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
         global $conn;
         $stmt = $conn->prepare("UPDATE products SET category_id = ?, name = ?, sku = ?, barcode = ?, description = ?, price = ?, cost_price = ?, stock = stock + (0 * ?), low_stock_threshold = ?, max_stock_threshold = ?, image_url = ?, status = ?, is_featured = ?, is_best_seller = ?, branch_id = ?, product_type = ?, track_stock = ?, is_sellable = ?, is_ingredient = ?, is_discountable = ?, inventory_type = ?, json_attributes = ?, unit_type = ? WHERE id = ?");
         if (!$stmt)
@@ -255,6 +262,7 @@ class Product
         $success = $stmt->execute();
         $stmt->close();
         return $success;
+        });
     }
 
     public static function delete($id)
@@ -264,6 +272,7 @@ class Product
             require_once __DIR__.'/StockTransfer.php';
             if(StockTransfer::ready() && RecipeInventory::rows("SELECT i.id FROM stock_transfer_items i JOIN stock_transfers t ON t.id=i.transfer_id WHERE (i.source_product_id=? OR i.destination_product_id=?) AND t.status IN ('pending_approval','approved','dispatched') LIMIT 1",'ii',[$id,$id])) throw new DomainException('Complete or cancel open stock transfers before archiving this product.');
             RecipeInventory::lockProducts([$id]);
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             require_once __DIR__.'/Purchasing.php';
             Purchasing::protectOpenOrders($id);
             if (RecipeInventory::rows('SELECT id FROM product_recipes WHERE ingredient_product_id = ? LIMIT 1 FOR UPDATE','i',[$id])
@@ -467,6 +476,8 @@ class Product
 
     public static function get_dt_inventory_logs($start, $length, $search, $order_col, $order_dir, $branch_id = null, $start_date = null, $end_date = null, $product_id = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $order_dir = strtoupper((string)$order_dir) === 'ASC' ? 'ASC' : 'DESC';
 
@@ -520,6 +531,8 @@ class Product
 
     public static function count_dt_inventory_logs_filtered($search, $branch_id = null, $start_date = null, $end_date = null, $product_id = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         if (empty($search) && !$start_date && !$end_date)
             return self::get_total_inventory_logs_count($branch_id, $start_date, $end_date, $product_id);
@@ -568,6 +581,8 @@ class Product
 
     public static function get_total_inventory_logs_count($branch_id = null, $start_date = null, $end_date = null, $product_id = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT COUNT(*) as count FROM inventory_logs l 
                 LEFT JOIN users u ON l.user_id = u.id
@@ -734,6 +749,8 @@ class Product
 
     public static function get_inventory_stats($branch_id = null, $category_id = null, $search = null, $stock_status = 'all')
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         $rows=self::catalog_rows((string)$search,$branch_id,$category_id,$stock_status);
         $stats=['total_items'=>count($rows),'low_stock_count'=>0,'total_valuation'=>0,'total_revenue'=>0];
         foreach ($rows as $row) {

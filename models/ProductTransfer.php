@@ -8,12 +8,13 @@ class ProductTransfer
     {
         if (!User::has_permission($actor,'reassign_products')) return false;
         $context=User::access_context($actor);
-        return $context['global'] || ($source !== null && $source !== 'global' && $context['branch_id'] && (int)$source===(int)$context['branch_id']);
+        return $context['global'] || ($source !== null && $source !== 'global' && $context['branch_id'] && User::can_access_branch($actor,$source));
     }
     /** Move the complete product assignment and physical batches; never rewrite old ledger rows. */
     public static function run($id,$destination,$actor,$key,$expectedSource) {
         if((int)($_SESSION['user']['id']??0)!==(int)$actor||!self::canTransfer($actor,$expectedSource))throw new DomainException('Transfer permission and access to the source branch are required.');
         if(!ctype_digit((string)$destination)||(int)$destination<1)throw new DomainException('Choose a destination branch.');
+        if(!User::can_transfer_between($actor,(int)$expectedSource,(int)$destination))throw new DomainException('Transfers must stay within the same assigned Admin branches.');
         return RecipeInventory::atomic(function()use($id,$destination,$actor,$key,$expectedSource){
             $operation=RecipeInventory::operation('product_bundle_transfer',$key,[(int)$id,(int)$destination,(string)$expectedSource],$actor,(int)$destination);
             if($operation['result_id']!==null)return json_decode($operation['snapshot'],true);
@@ -29,6 +30,7 @@ class ProductTransfer
             $hasMove=false;foreach($ids as $movingId){$p=RecipeInventory::product($movingId);if($p['branch_id']===null||(int)$p['branch_id']!==(int)$destination||RecipeInventory::rows('SELECT id FROM product_batches WHERE product_id=? AND quantity>0 AND (branch_id IS NULL OR branch_id<>?) LIMIT 1','ii',[$movingId,(int)$destination]))$hasMove=true;}
             if(!$hasMove)throw new DomainException('This product, ingredients and stock are already assigned to the destination branch.');
 
+            if(User::access_context($actor)['admin']) foreach($ids as $movingId) { $owned=RecipeInventory::product($movingId); if($owned['branch_id']!==null)User::assert_branch((int)$owned['branch_id']); foreach(RecipeInventory::rows('SELECT DISTINCT branch_id FROM product_batches WHERE product_id=? AND quantity>0','i',[$movingId]) as $batchBranch)User::assert_branch($batchBranch['branch_id']); }
             $results=[];
             foreach(array_merge(array_values(array_diff($ids,[(int)$id])),[(int)$id]) as $movingId){
                 $product=RecipeInventory::product($movingId);$source=$product['branch_id']===null?'global':(string)$product['branch_id'];
@@ -70,6 +72,7 @@ class ProductTransfer
             foreach (Product::get_modifiers($id) as $row) if ($row['ingredient_product_id']) RecipeInventory::ingredient($row['ingredient_product_id'],$id,$row['ingredient_quantity'],$row['ingredient_unit'],$destination);
             $pending=RecipeInventory::rows("SELECT o.id FROM online_orders o WHERE o.status IN ('pending','preparing','ready') AND (EXISTS (SELECT 1 FROM online_order_items i WHERE i.order_id=o.id AND i.product_id=?) OR EXISTS (SELECT 1 FROM inventory_movements m WHERE m.operation_id=o.operation_id AND m.product_id=? AND m.quantity<0)) LIMIT 1",'ii',[$id,$id]);
             if ($pending) throw new DomainException('Finish or cancel open online orders using this product before transferring it.');
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             $batches=RecipeInventory::rows('SELECT * FROM product_batches WHERE product_id=? AND quantity>0 ORDER BY id FOR UPDATE','i',[$id]);
             if (!$batches && InventoryQuantity::parse($product['stock'],true)>0) throw new DomainException('Stock has no matching batches. Reconcile inventory before transferring this product.');
             foreach ($batches as $batch) {

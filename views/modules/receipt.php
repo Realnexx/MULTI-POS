@@ -812,6 +812,7 @@ $autoprint = isset($_GET['autoprint']) && $_GET['autoprint'] == '1';
                             <span>Method:</span>
                             <span class="fw-bold text-dark"><?= htmlspecialchars($sale['payment_method']) ?></span>
                         </div>
+                        <?php foreach($receiptPolicy['payment_parts']??[] as $part): ?><div class="d-flex justify-content-between text-muted small mb-1"><span><?= htmlspecialchars($part['method']==='Credit'?'Credit / Utang (owed)':$part['method'],ENT_QUOTES) ?>:</span><strong>₱<?= number_format($part['amount_cents']/100,2) ?></strong></div><?php endforeach; ?>
                         <div class="d-flex justify-content-between text-muted small mb-1">
                             <span>Amount Tendered:</span>
                             <span class="fw-bold text-dark font-mono">₱<?= number_format($tendered_val, 2) ?></span>
@@ -977,6 +978,7 @@ $autoprint = isset($_GET['autoprint']) && $_GET['autoprint'] == '1';
                     <td style="font-weight: 800; font-size: 11.5px; padding: 3px 0;">TOTAL DUE:</td>
                     <td style="text-align: right; font-weight: 800; font-size: 12px; font-family: 'Roboto Mono', monospace; padding: 3px 0; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap;">&#x20B1;<?= number_format($final_val, 2) ?></td>
                 </tr>
+                <?php foreach($receiptPolicy['payment_parts']??[] as $part): ?><tr><td><?= htmlspecialchars($part['method']==='Credit'?'CREDIT / UTANG (OWED)':strtoupper($part['method']),ENT_QUOTES) ?>:</td><td style="text-align:right">₱<?= number_format($part['amount_cents']/100,2) ?></td></tr><?php endforeach; ?>
                 <tr>
                     <td style="padding-top: 3px; color: #333;">PAID (<?= htmlspecialchars($sale['payment_method']) ?>):</td>
                     <td style="padding-top: 3px; text-align: right; font-family: 'Roboto Mono', monospace; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap;">&#x20B1;<?= number_format($tendered_val, 2) ?></td>
@@ -1114,6 +1116,7 @@ $autoprint = isset($_GET['autoprint']) && $_GET['autoprint'] == '1';
                     <td style="font-weight: 800; font-size: 10px; padding: 2px 0;">TOTAL:</td>
                     <td style="text-align: right; font-weight: 800; font-size: 10.5px; font-family: 'Roboto Mono', monospace; padding: 2px 0; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap;">&#x20B1;<?= number_format($final_val, 2) ?></td>
                 </tr>
+                <?php foreach($receiptPolicy['payment_parts']??[] as $part): ?><tr><td><?= htmlspecialchars($part['method']==='Credit'?'CREDIT / UTANG (OWED)':strtoupper($part['method']),ENT_QUOTES) ?>:</td><td style="text-align:right">₱<?= number_format($part['amount_cents']/100,2) ?></td></tr><?php endforeach; ?>
                 <tr>
                     <td style="padding-top: 2px; color: #333;">PAID(<?= htmlspecialchars($sale['payment_method']) ?>):</td>
                     <td style="padding-top: 2px; text-align: right; font-family: 'Roboto Mono', monospace; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap;">&#x20B1;<?= number_format($tendered_val, 2) ?></td>
@@ -1170,6 +1173,7 @@ $autoprint = isset($_GET['autoprint']) && $_GET['autoprint'] == '1';
             discount: <?= json_encode(number_format($discount_val, 2)) ?>,
             total: <?= json_encode(number_format($final_val, 2)) ?>,
             paymentMethod: <?= json_encode($sale['payment_method']) ?>,
+            paymentParts: <?= json_encode($receiptPolicy['payment_parts']??[],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>,
             tendered: <?= json_encode(number_format($tendered_val, 2)) ?>,
             change: <?= json_encode(number_format($change_val, 2)) ?>
         };
@@ -1414,6 +1418,7 @@ $autoprint = isset($_GET['autoprint']) && $_GET['autoprint'] == '1';
             text += `TOTAL DUE       : ₱${receiptData.total}\n`;
             text += '========================================\n';
             text += `Payment Method  : ${receiptData.paymentMethod}\n`;
+            for(const part of receiptData.paymentParts||[])text += `${part.method==='Credit'?'Credit / Utang owed':part.method}: PHP ${(Number(part.amount_cents)/100).toFixed(2)}\n`;
             text += `Amount Tendered : ₱${receiptData.tendered}\n`;
             text += `Change Given    : ₱${receiptData.change}\n`;
             text += '========================================\n';

@@ -54,3 +54,15 @@
  #recipe-editor-modal .recipe-save-bar>.btn {min-height:44px;width:auto;}
 }
 @media(max-width:767px) and (prefers-reduced-motion:reduce){#recipe-editor-modal.fade .modal-dialog {transition:none;}}
+
+
+.workspace-mobile-back{display:none}
+@media screen and (max-width:1199px){
+ #main-wrapper.history-mobile-focus .app-header,#main-wrapper.history-mobile-focus .admin-bottom-nav{display:none!important}
+ #main-wrapper.history-mobile-focus .body-wrapper{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+ #main-wrapper.history-mobile-focus[data-layout=vertical][data-header-position=fixed] .body-wrapper .body-wrapper-inner>.container-fluid{padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+ #main-wrapper.history-mobile-focus .admin-more-page{inset:0!important}
+ .workspace-mobile-back{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:7px;min-height:44px;padding:8px 12px;margin-bottom:12px;border:1px solid #d9e6ee;background:#fff;border-radius:10px;color:#38758e;font-size:12px;font-weight:650}
+ .workspace-mobile-back:focus-visible{outline:3px solid #7fc7d6;outline-offset:3px}
+}
+@media screen and (max-width:1199px){#recipe-management{gap:14px}#recipe-management>div.mb-4{margin-bottom:16px!important;gap:12px!important}#recipe-management h1{font-size:24px}#recipe-management>div>div>p{font-size:12px;line-height:1.6}#recipe-management .recipe-workspace-stats{gap:10px;margin-bottom:14px}#recipe-management .recipe-stat{padding:13px}#recipe-management .recipe-workspace-notice{font-size:11px;padding:12px 14px;line-height:1.6}#recipe-management .card-body{padding:16px}#recipe-management .btn{min-height:44px;font-size:12px}#recipe-management .row{--bs-gutter-y:14px}}@media screen and (max-width:650px){#recipe-management h1{font-size:22px}#recipe-management>div:first-of-type>div:last-child{width:100%;flex-wrap:wrap}#recipe-management>div:first-of-type>div:last-child .btn{flex:1;justify-content:center}}

@@ -2,6 +2,12 @@
 // Runs only inside burger-integration.php's disposable database.
 require_once $workspace.'/models/StockTransfer.php';
 require_once $workspace.'/models/Branch.php';
+// Transfers between these fixture branches share an explicitly assigned Admin owner.
+$conn->query("CREATE TABLE IF NOT EXISTS admin_branch_access(user_id INT NOT NULL,branch_id INT NOT NULL,PRIMARY KEY(user_id,branch_id)) ENGINE=InnoDB");
+$conn->query("INSERT IGNORE INTO roles(id,name) VALUES(5000,'Admin')");
+$conn->query("INSERT IGNORE INTO users(id,name,email,password,branch_id) VALUES(5000,'Transfer group owner','transfer-owner@invalid.local','not-a-login',1)");
+$conn->query('INSERT IGNORE INTO user_roles(user_id,role_id) VALUES(5000,5000)');
+$conn->query('INSERT IGNORE INTO admin_branch_access VALUES(5000,1),(5000,2)');
 foreach(['transfer_products','approve_stock_transfers','receive_stock_transfers','view_stock_transfers'] as $workflowPermission) {
     $permission=RecipeInventory::rows('SELECT id FROM permissions WHERE name=?','s',[$workflowPermission]);
     if(!$permission) {

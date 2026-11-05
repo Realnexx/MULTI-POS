@@ -10,8 +10,9 @@ require_once __DIR__ . '/../middleware/access_policy.php';
 authorize_action('branch_action', $action);
 
 if ($action === 'list') {
-    $branches = Branch::get_all();
+    $branches = Branch::for_current_user(false);
     $stats = Branch::get_stats();
+    if(!User::is_superadmin($_SESSION['user']['id'])) { $stats=['total'=>count($branches),'active'=>count(array_filter($branches,static function($b){return $b['status']==='Active';})),'offline'=>count(array_filter($branches,static function($b){return $b['status']!=='Active';})),'regions'=>count($branches),'top_performing'=>'Assigned branches']; }
     foreach ($branches as &$b) {
         $b['full_image_url'] = get_branch_image($b['image_url'], $b['id']);
         $b['manager_name'] = $b['manager_name'] ?? 'Unassigned';
@@ -44,13 +45,16 @@ if ($action === 'overview') {
 
 if ($action === 'get_managers') {
     $managers = Branch::get_potential_managers();
+    if(!User::is_superadmin($_SESSION['user']['id'])) $managers=array_values(array_filter($managers,static function($u){return User::can_manage_user($_SESSION['user']['id'],$u['id']);}));
     echo json_encode(['success' => true, 'data' => $managers]);
     exit;
 }
 
 if ($action === 'get_staff') {
     $branch_id = intval($_GET['branch_id'] ?? 0);
+    User::assert_branch($branch_id);
     $potential = Branch::get_potential_staff();
+    if(!User::is_superadmin($_SESSION['user']['id'])) $potential=array_values(array_filter($potential,static function($u){return User::can_manage_user($_SESSION['user']['id'],$u['id']);}));
     $assigned = Branch::get_assigned_users($branch_id);
     echo json_encode(['success' => true, 'potential' => $potential, 'assigned' => $assigned]);
     exit;
@@ -62,6 +66,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $phone = sanitize($_POST['phone'] ?? '');
     $status = sanitize($_POST['status'] ?? 'Active');
     $manager_id = !empty($_POST['manager_id']) ? intval($_POST['manager_id']) : null;
+    if (!User::is_superadmin($_SESSION['user']['id'])) { $existing=Branch::find_by_id((int)($_POST['branch_id']??0)); if ($manager_id !== ($existing['manager_id'] ? (int)$existing['manager_id'] : null)) access_denied('Only Superadmin can reassign branch managers.'); }
     $staff_ids = isset($_POST['staff_ids']) ? $_POST['staff_ids'] : [];
     
     $data = [
@@ -121,6 +126,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $phone = sanitize($_POST['phone'] ?? '');
     $status = sanitize($_POST['status'] ?? 'Active');
     $manager_id = !empty($_POST['manager_id']) ? intval($_POST['manager_id']) : null;
+    if (!User::is_superadmin($_SESSION['user']['id'])) { $existing=Branch::find_by_id((int)($_POST['branch_id']??0)); if ($manager_id !== ($existing['manager_id'] ? (int)$existing['manager_id'] : null)) access_denied('Only Superadmin can reassign branch managers.'); }
     $staff_ids = isset($_POST['staff_ids']) ? $_POST['staff_ids'] : [];
     
     $data = [

@@ -25,6 +25,7 @@ $websiteController = new WebsiteController();
 
 // Route Dispatcher
 $route = $_GET['route'] ?? 'home';
+if($route==='pos_payment_display'){require __DIR__.'/views/modules/pos_payment_display.php';exit;}
 require_once __DIR__ . '/middleware/session.php';
 enforce_session_timeout();
 if (!empty($_SESSION['user']) || in_array($route, ['login','customer_login','register','forgot_password','reset_password'], true)) {
@@ -182,6 +183,9 @@ switch ($route) {
         break;
 
     // Cashier POS Routes
+    case 'ajax/split_payment': require __DIR__.'/ajax/split_payment.php';break;
+    case 'pos/credit': require __DIR__.'/controllers/CustomerCreditController.php';(new CustomerCreditController())->index();break;
+    case 'pos/payments': require __DIR__.'/controllers/PaymentSecurityController.php';(new PaymentSecurityController())->index();break;
     case 'pos':
         $posController->index();
         break;

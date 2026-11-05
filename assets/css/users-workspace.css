@@ -15,3 +15,19 @@
 @media(max-width:600px){#editUserModal .modal-content{max-height:calc(100dvh - 20px)}#editUserModal .users-edit-grid{grid-template-columns:1fr;padding:14px!important;gap:12px}#editUserModal .users-edit-section{padding:15px}#editUserModal .users-edit-photo{padding:14px;gap:14px}#editUserModal .modal-footer{padding:13px 16px!important}#editUserModal .modal-footer .btn{min-height:44px}#editUserModal .users-edit-name .row>div{width:50%}}
 .users-field-error{font-size:11px;color:#c34848;line-height:1.6;margin-top:6px}.users-field-error[hidden]{display:none!important}:is(#createUserModal,#editUserModal) input[aria-invalid="true"]{border:1px solid #dc7979!important;box-shadow:0 0 0 2px #dc797912!important}.users-password-strength{margin-top:9px}.users-strength-track{height:4px;border-radius:9px;overflow:hidden;background:#e2eaf0}.users-strength-track span{display:block;height:100%;border-radius:9px;background:#d98555;transition:width .2s}.users-password-strength small{display:block;font-size:10px;color:#8397a4;line-height:1.6;margin-top:5px}.users-password-strength[data-score="1"] span{background:#d76b6b}.users-password-strength[data-score="3"] span{background:#44a7ba}.users-password-strength[data-score="4"] span{background:#36a77f}
 .user-branch-badge{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 7px;margin:4px 0;border:1px solid #cce8ee;border-radius:6px;background:#eef9fc;color:#16768b;font-size:10px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.user-branch-badge>.material-symbols-outlined{font-size:13px;flex-shrink:0}.user-branch-badge.unassigned{background:#f5f7f9;border-color:#e1e7ed;color:#7b8c9c}
+
+@media screen and (max-width:1199px){
+ .users-workspace #user-table,.users-workspace #user-table tbody,.users-workspace #user-table tbody tr,.users-workspace #user-table tbody td{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}
+ .users-workspace #user-table tbody{width:100%!important;padding:12px!important}
+ .users-workspace #user-table tbody tr{width:100%!important;margin:0!important}
+ .users-workspace #user-table tbody td{width:100%!important;overflow-wrap:anywhere;word-break:normal}
+ .users-workspace #user-table tbody td:first-child>.d-flex{width:100%;min-width:0;max-width:100%;gap:10px!important}
+ .users-workspace #user-table tbody td:first-child>.d-flex>div:last-child{min-width:0;flex:1;overflow-wrap:anywhere}
+ .users-workspace #user-table tbody td:first-child .rounded-circle{flex:0 0 auto}
+ .users-workspace #user-table tbody td .user-branch-badge{max-width:100%;white-space:normal}
+ .users-workspace #user-table tbody td>span,.users-workspace #user-table tbody td>a{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .users-workspace #user-table tbody td:last-child>.d-flex{min-width:0;max-width:100%;flex-wrap:wrap}
+ .users-workspace #user-table_wrapper .users-table-footer{flex-wrap:wrap;min-width:0}
+}
+
+@media(max-width:767px){.users-workspace .access-heading{display:flex;flex-direction:column;align-items:stretch!important;gap:12px;margin-bottom:18px}.users-workspace .access-heading>.btn{align-self:flex-end!important;margin:4px 0 2px;min-height:44px}.users-workspace .access-title{min-width:0}}

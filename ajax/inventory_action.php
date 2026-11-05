@@ -27,7 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 try {
 // Product helper endpoints obey the same branch boundary as the main editor.
 if (in_array($action,['get_next_batch','get_product_modifiers','save_product_modifiers','check_recipe_availability','get_active_batches','get_batch_breakdown','get_product_recipe','save_product_recipe','prepare_recipe_batch','get_product_variants','save_product_variants','get_product_attribute_values','save_product_attributes'],true) && !empty($_POST['product_id'])) {
-    RecipeInventory::branch(RecipeInventory::product((int)$_POST['product_id'])['branch_id']);
+    $owner=RecipeInventory::product((int)$_POST['product_id']);
+    RecipeInventory::branch($owner['branch_id']);
+    if(strpos($action,'save_')===0 && $owner['branch_id']===null && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can change shared product configuration.');
 }
 switch ($action) {
     case 'get_bundle_config':
@@ -39,7 +41,7 @@ switch ($action) {
     case 'stock_transfer_create':
         require_once __DIR__.'/../models/StockTransfer.php';
         $id=StockTransfer::create($_POST['source_branch_id'] ?? '',$_POST['destination_branch_id'] ?? '',is_array($_POST['items'] ?? null) ? $_POST['items'] : [],$_POST['notes'] ?? '',$_POST['request_key'] ?? '');
-        echo json_encode(['success'=>true,'message'=>'Stock transfer requested. Stock is unchanged.','redirect'=>url('?route=inventory/transfers&id='.$id)]);
+        echo json_encode(['success'=>true,'message'=>'Stock transfer requested. Stock is unchanged.','redirect'=>url(StockTransfer::pageLink($id))]);
         break;
     case 'stock_transfer_approve':
     case 'stock_transfer_reject':
@@ -48,7 +50,7 @@ switch ($action) {
     case 'stock_transfer_receive':
         require_once __DIR__.'/../models/StockTransfer.php';
         $id=StockTransfer::transition((int)($_POST['transfer_id'] ?? 0),substr($action,15),$_POST['request_key'] ?? '',$_POST['notes'] ?? '',is_array($_POST['received'] ?? null) ? $_POST['received'] : []);
-        echo json_encode(['success'=>true,'message'=>'Transfer updated.','redirect'=>url('?route=inventory/transfers&id='.$id)]);
+        echo json_encode(['success'=>true,'message'=>'Transfer updated.','redirect'=>url(StockTransfer::pageLink($id))]);
         break;
     case 'transfer_product_branch':
         require_once __DIR__ . '/../models/ProductTransfer.php';
@@ -372,6 +374,7 @@ switch ($action) {
         break;
 
     case 'save_attribute':
+        if(!User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can change shared attributes.');
         $name = sanitize($_POST['name'] ?? '');
         if (Product::save_attribute($name)) {
             ActivityLog::log('Attribute Created', "Created attribute '{$name}'");

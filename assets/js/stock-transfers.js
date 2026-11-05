@@ -222,3 +222,15 @@ $(function () {
 
 });
 
+
+$(function(){
+ const modal=document.getElementById('stockTransferDetailModal');
+ if(modal && window.bootstrap?.Modal)bootstrap.Modal.getOrCreateInstance(modal).show();
+});
+
+$(function(){
+ const form=document.querySelector('.transfer-review-form');if(!form)return;
+ const select=form.querySelector('[name="action"]'),notes=form.querySelector('[name="notes"]'),button=form.querySelector('[data-review-submit]');
+ function update(){const destructive=['stock_transfer_reject','stock_transfer_cancel'].includes(select.value);notes.required=destructive;form.querySelector('[data-review-notes-label]').textContent=destructive?'Reason (required)':'Notes (optional)';form.querySelector('[data-review-dispatch]').hidden=select.value!=='stock_transfer_dispatch';button.textContent=select.selectedOptions[0].textContent;button.classList.toggle('btn-primary',!destructive);button.classList.toggle('btn-danger',destructive);}
+ select.addEventListener('change',update);update();
+});

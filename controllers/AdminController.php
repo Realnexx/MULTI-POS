@@ -49,7 +49,7 @@ class AdminController {
         } catch(DomainException $error) { access_denied($error->getMessage()); }
         extract($dashboard,EXTR_SKIP);
         $is_admin=$can_choose_branch;
-        $all_branches=$can_choose_branch ? Branch::get_all_active() : [];
+        $all_branches=$can_choose_branch ? Branch::for_current_user() : [];
         if($can_choose_branch) $_SESSION['dashboard_branch']=$selected_branch;
         require __DIR__ . '/../views/modules/dashboard.php';
     }
@@ -84,6 +84,8 @@ class AdminController {
                     $image = $this->handleUserImage($_FILES['image'] ?? null);
                     $new_id = User::create($firstname, $middlename, $lastname, $extname, $username, $email, $password, $roles, $image);
                     if ($new_id) {
+                        if (!User::is_superadmin($_SESSION['user']['id'])) { $assigned=User::access_context($_SESSION['user']['id'])['branch_id']; $stmt=$GLOBALS['conn']->prepare('UPDATE users SET branch_id=? WHERE id=?');$stmt->bind_param('ii',$assigned,$new_id);$stmt->execute();$stmt->close(); }
+                        elseif (isset($_POST['assigned_branches'])) User::assign_admin_branches($new_id,(array)$_POST['assigned_branches']);
                         $pin=trim($_POST['pos_pin']??'');
                         if(preg_match('/^[0-9]{4}$/D',$pin)){require_once __DIR__.'/../models/SystemPolicy.php';SystemPolicy::setPin($new_id,$pin);}
                     }
@@ -105,6 +107,7 @@ class AdminController {
                 $image = $this->handleUserImage($_FILES['image'] ?? null);
                 User::update($id, $firstname, $middlename, $lastname, $extname, $email, $password, $roles, $image);
 
+                if (User::is_superadmin($_SESSION['user']['id']) && isset($_POST['assigned_branches_present'])) User::assign_admin_branches($id,(array)($_POST['assigned_branches']??[]));
                 // Handle POS PIN update
                 $pos_pin = trim($_POST['pos_pin'] ?? '');
                 if (!empty($pos_pin) && preg_match('/^\d{4}$/', $pos_pin)) {
@@ -172,7 +175,8 @@ class AdminController {
                 $r['is_superadmin'] = preg_replace('/[ _-]/','',strtolower($r['name'])) === 'superadmin';
                 $allowed=$actorSuper || !$r['is_superadmin'];
                 if(!$actorSuper) foreach(array_filter(explode(',',$r['permission_ids'] ?? '')) as $pid) if(isset($permissionNames[$pid]) && !User::has_permission($_SESSION['user']['id'],$permissionNames[$pid])) $allowed=false;
-                $r['can_assign']=$allowed;
+                $r['can_assign']=$allowed && ($actorSuper || preg_replace('/[ _-]/','',strtolower($r['name']))!=='admin');
+                if(!$actorSuper) $r['user_count']=0;
                 $r['can_edit']=$allowed && !$r['is_superadmin'];
                 $r['can_delete']=$r['can_edit'] && !(int)$r['is_system'];
                 return $r;
@@ -199,7 +203,7 @@ class AdminController {
         $id = intval($_GET['id'] ?? 0);
         $this->validateUserAccess($id, []);
         $user = User::find_by_id($id);
-        if ($user) unset($user['password'], $user['pos_pin']);
+        if ($user) { unset($user['password'], $user['pos_pin']); if (User::is_superadmin($_SESSION['user']['id'])) $user['assigned_branches']=User::access_context($id)['branch_ids']; }
         
         if ($user) {
             // Include roles since find_by_id doesn't natively include them in the same format as ALL
@@ -304,8 +308,8 @@ class AdminController {
         require_once __DIR__ . '/../models/Branch.php';
         require_permission('view_reports');
         
-        $is_admin = User::has_all_branch_access($_SESSION['user']['id']);
-        $branches = $is_admin ? (Branch::get_all_active() ?: []) : [];
+        $is_admin = User::can_select_branch($_SESSION['user']['id']);
+        $branches = $is_admin ? (Branch::for_current_user() ?: []) : [];
         
         require __DIR__ . '/../views/modules/reports.php';
     }
@@ -366,7 +370,7 @@ class AdminController {
             $data = Product::get_dt_inventory_logs(0, 5000, '', -1, 'desc', $branch_id, $start_date, $end_date);
         }
 
-        $branches = Branch::get_all();
+        $branches = Branch::for_current_user(false);
         $selected_branch_name = "Global Network";
         if ($branch_id) {
             foreach ($branches as $b) {
@@ -398,7 +402,7 @@ class AdminController {
         require_permission('manage_branches');
 
         
-        $branches = Branch::get_all();
+        $branches = Branch::for_current_user(false);
         $stats = Branch::get_stats();
         $settings = Setting::get_by_category('general');
         require __DIR__ . '/../views/modules/branches.php';
@@ -408,7 +412,7 @@ class AdminController {
         require_once __DIR__ . '/../models/Branch.php';
         require_permission('manage_branches');
         
-        $branches = Branch::get_all();
+        $branches = Branch::for_current_user(false);
         $stats = Branch::get_stats();
         $settings = Setting::get_by_category('general');
         
@@ -423,6 +427,7 @@ class AdminController {
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $category = $_POST['setting_category'] ?? 'general';
+            if ($category !== 'password' && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can change system-wide settings.');
             
             if ($category === 'paymongo') {
                 require_once __DIR__.'/../models/PayMongo.php';
@@ -560,7 +565,7 @@ class AdminController {
         require_once __DIR__ . '/../models/ActivityLog.php';
         require_permission('view_activity_logs');
 
-        $users = User::get_all_users();
+        $users = User::is_superadmin($_SESSION['user']['id']) ? User::get_all_users() : [User::find_by_id($_SESSION['user']['id'])];
         $total_logs = ActivityLog::countAll();
         
         require __DIR__ . '/../views/modules/activity_logs.php';
@@ -654,6 +659,7 @@ class AdminController {
         exit;
     }
     private function validateRoleAccess($target, $name, array $permission_ids) {
+        if (!User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can modify shared roles.');
         $known=[];foreach(Role::get_all_permissions() as $group) foreach($group as $p) $known[]=(int)$p['id'];
         if(array_diff(array_map('intval',$permission_ids),$known)) access_denied('Select valid permissions.',400);
         if (User::is_superadmin($_SESSION['user']['id'])) return;
@@ -680,9 +686,10 @@ class AdminController {
         }
         if (User::is_superadmin($_SESSION['user']['id'])) return;
         if ($target && User::is_superadmin($target)) access_denied('This account is protected.');
+        if ($target && !User::can_manage_user($_SESSION['user']['id'],$target)) access_denied('This user is outside your assigned branches or has greater access.');
         if ($write && $target && !User::can_manage_user($_SESSION['user']['id'],$target)) access_denied('You cannot change an account with greater access than your own.');
         foreach (Role::get_all_roles() as $role) if (in_array((int)$role['id'],array_map('intval',$roles),true)) {
-            if (preg_replace('/[ _-]/','',strtolower($role['name']))==='superadmin') access_denied('Only Superadmin can assign this role.');
+            if (in_array(preg_replace('/[ _-]/','',strtolower($role['name'])),['superadmin','admin'],true)) access_denied('Only Superadmin can assign Admin roles.');
             foreach (Role::get_all_permissions() as $group) foreach($group as $permission) {
                 if (in_array((int)$permission['id'],array_map('intval',explode(',',$role['permission_ids'] ?? '')),true) && !User::has_permission($_SESSION['user']['id'],$permission['name'])) access_denied('You cannot assign a role with greater access than your own.');
             }

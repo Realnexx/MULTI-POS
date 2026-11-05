@@ -10,8 +10,9 @@ class BranchOverview
     public static function load($id, $from=null, $to=null)
     {
         $actor=(int)($_SESSION['user']['id'] ?? 0);
-        if(!User::has_permission($actor,'manage_branches') || !User::has_all_branch_access($actor)) throw new DomainException('You cannot view this branch overview.');
+        if(!User::has_permission($actor,'manage_branches') || !User::can_select_branch($actor)) throw new DomainException('You cannot view this branch overview.');
         if(!ctype_digit((string)$id) || !($branch=Branch::find_by_id((int)$id))) throw new DomainException('Branch not found.');
+        User::assert_branch((int)$id);
         $id=(int)$id;$from=$from ?: date('Y-m-01');$to=$to ?: date('Y-m-d');
         foreach([$from,$to] as $date) if(!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) || date('Y-m-d',strtotime($date))!==$date) throw new DomainException('Choose valid dates.');
         if($from>$to || (strtotime($to)-strtotime($from))/86400>365) throw new DomainException('Choose a date range of up to one year.');

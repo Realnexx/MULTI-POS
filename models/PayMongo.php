@@ -23,10 +23,28 @@ class PayMongo {
         return $key;
     }
     public static function encrypt($plain){if($plain==='')return ''; $iv=random_bytes(12);$tag='';$cipher=openssl_encrypt($plain,'aes-256-gcm',self::encryptionKey(),OPENSSL_RAW_DATA,$iv,$tag);if($cipher===false)throw new RuntimeException('Credential encryption failed.');return base64_encode($iv.$tag.$cipher);}
-    private static function decrypt($cipher){if($cipher==='')return '';$raw=base64_decode($cipher,true);if($raw===false||strlen($raw)<28)throw new DomainException('Stored payment credentials could not be read.');$plain=openssl_decrypt(substr($raw,28),'aes-256-gcm',self::encryptionKey(),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16));if($plain===false)throw new DomainException('Stored payment credentials could not be read.');return $plain;}
+    public static function decrypt($cipher){if($cipher==='')return '';$raw=base64_decode($cipher,true);if($raw===false||strlen($raw)<28)throw new DomainException('Stored payment credentials could not be read.');$plain=openssl_decrypt(substr($raw,28),'aes-256-gcm',self::encryptionKey(),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16));if($plain===false)throw new DomainException('Stored payment credentials could not be read.');return $plain;}
     private static function config(){if(!self::ready())return null;return RecipeInventory::rows('SELECT * FROM paymongo_config WHERE id=1')[0] ?? null;}
     public static function summary(){
         $c=self::config();return ['ready'=>self::ready(),'enabled'=>!empty($c['enabled']),'mode'=>$c['mode']??'test','has_secret'=>!empty($c['secret_cipher']),'has_public'=>!empty($c['public_key']),'has_webhook'=>!empty($c['webhook_cipher']),'site_url'=>$c['site_url']??'','synced_at'=>$c['synced_at']??null,'methods'=>$c?RecipeInventory::rows('SELECT code,label,available FROM paymongo_methods WHERE mode=? ORDER BY label','s',[$c['mode']]):[]];
+    }
+    public static function posMerchantBranches(){require_once __DIR__.'/PaymentSecurity.php';$c=self::config();return $c?PaymentSecurity::merchantBranches($c['mode'],$c['public_key']):[];}
+    public static function posWebhookConfig(){return self::config();}
+    public static function hasUnresolved(){
+        if(RecipeInventory::rows("SELECT id FROM paymongo_payments WHERE state IN ('creating','pending','review') LIMIT 1"))return true;
+        require_once __DIR__.'/PosQrPayment.php';return PosQrPayment::ready() && (bool)RecipeInventory::rows("SELECT id FROM pos_qr_payments WHERE state IN ('creating','pending','received','review') LIMIT 1");
+    }
+    private static function retainPendingWebhookCredentials($config){
+        require_once __DIR__.'/PosQrPayment.php';
+        if(!$config || !PosQrPayment::ready() || !RecipeInventory::rows("SHOW COLUMNS FROM pos_qr_payments LIKE 'webhook_cipher'"))return;
+        foreach(RecipeInventory::rows("SELECT id,mode,secret_cipher FROM pos_qr_payments WHERE state IN ('creating','pending','review') AND (webhook_cipher IS NULL OR webhook_cipher='') FOR UPDATE") as $payment){
+            if($payment['mode']===$config['mode'] && hash_equals(self::decrypt($payment['secret_cipher']),self::decrypt($config['secret_cipher'])))RecipeInventory::query('UPDATE pos_qr_payments SET webhook_cipher=? WHERE id=?','si',[$config['webhook_cipher'],$payment['id']]);
+        }
+    }
+    public static function posQrConfig() {
+        $c=self::config();
+        if(!$c || !$c['enabled'] || !RecipeInventory::rows("SELECT code FROM paymongo_methods WHERE mode=? AND code='qrph' AND available=1",'s',[$c['mode']])) throw new DomainException('QR Ph is not enabled in PayMongo settings.');
+        return $c;
     }
     public static function available(){if(!self::ready())return false;$c=self::config();return $c && $c['enabled'] && (int)RecipeInventory::rows('SELECT COUNT(*) n FROM paymongo_methods WHERE mode=? AND available=1','s',[$c['mode']])[0]['n']>0;}
     public static function request($method,$path,$secret,$payload=null,$key=null){
@@ -74,25 +92,36 @@ class PayMongo {
         if(!preg_match('/^sk_'.$mode.'_[A-Za-z0-9]{8,240}$/D',$secret)||!preg_match('/^pk_'.$mode.'_[A-Za-z0-9]{8,240}$/D',$public))throw new DomainException('Enter valid public and secret keys for the same selected mode.');
         if($webhook!=='' && (!preg_match('/^[A-Za-z0-9_\-]{8,255}$/D',$webhook)))throw new DomainException('Enter a valid webhook signing secret.');
         $site=self::applicationUrl();
-        $activationDeferred=$enable && parse_url($site,PHP_URL_SCHEME)!=='https';
+        $usesHttps=parse_url($site,PHP_URL_SCHEME)==='https';
+        $httpTest=$enable && !$usesHttps && $mode==='test';
+        $activationDeferred=$enable && !$usesHttps && $mode==='live';
         if($activationDeferred)$enable=false;
-        if($old && ($old['mode']!==$mode || !hash_equals(self::decrypt($old['secret_cipher']),$secret) || $old['public_key']!==$public) && RecipeInventory::rows("SELECT id FROM paymongo_payments WHERE state IN ('creating','pending','review') LIMIT 1"))throw new DomainException('Reconcile or expire outstanding checkouts before changing payment keys or mode.');
         $methods=self::parseMethods(self::request('GET','/v1/merchants/capabilities/payment_methods',$secret));
         if($enable && !$methods)throw new DomainException('No active payment methods were found. Activate methods in PayMongo before enabling payments.');
-        if($enable && trim($input['webhook_secret']??'')==='')$webhook=self::connectWebhook($secret,$site,$mode);
-        RecipeInventory::atomic(function()use($actor,$mode,$enable,$secret,$public,$webhook,$site,$methods){
+        if($enable && $usesHttps && trim($input['webhook_secret']??'')==='')$webhook=self::connectWebhook($secret,$site,$mode);
+        RecipeInventory::atomic(function()use($actor,$mode,$enable,$secret,$public,$webhook,$site,$methods,$input){
             $current=RecipeInventory::rows('SELECT * FROM paymongo_config WHERE id=1 FOR UPDATE')[0]??null;
-            if($current && ($current['mode']!==$mode || !hash_equals(self::decrypt($current['secret_cipher']),$secret) || $current['public_key']!==$public) && RecipeInventory::rows("SELECT id FROM paymongo_payments WHERE state IN ('creating','pending','review') LIMIT 1"))throw new DomainException('Reconcile or expire outstanding checkouts before changing payment keys or mode.');
+            // Each existing attempt verifies with its own immutable merchant credentials.
+            // Preserve legacy QR signing credentials before replacing the active configuration.
+            self::retainPendingWebhookCredentials($current);
             RecipeInventory::query('INSERT INTO paymongo_config(id,enabled,mode,public_key,secret_cipher,webhook_cipher,site_url,synced_at,updated_by) VALUES(1,?,?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),mode=VALUES(mode),public_key=VALUES(public_key),secret_cipher=VALUES(secret_cipher),webhook_cipher=VALUES(webhook_cipher),site_url=VALUES(site_url),synced_at=NOW(),updated_by=VALUES(updated_by)','isssssi',[(int)$enable,$mode,$public,self::encrypt($secret),self::encrypt($webhook),$site,$actor]);
+            if(!empty($input['merchant_scope_present'])){require_once __DIR__.'/PaymentSecurity.php';if(!is_array($input['branch_ids']??[]))throw new DomainException('Select merchant branches.');PaymentSecurity::saveMerchantBranches($mode,$public,$input['branch_ids']??[],$actor);}
             RecipeInventory::query('UPDATE paymongo_methods SET available=0 WHERE mode=?','s',[$mode]);
             foreach($methods as $code)RecipeInventory::query('INSERT INTO paymongo_methods(mode,code,label,available) VALUES(?,?,?,1) ON DUPLICATE KEY UPDATE label=VALUES(label),available=1,synced_at=NOW()','sss',[$mode,$code,self::label($code)]);
         });
+        if($httpTest)return 'Test payments enabled over HTTP. Keep the POS open for status checks or run the reconciliation worker; automatic webhook setup requires a public HTTPS address.';
         return $activationDeferred?'Keys checked and payment methods synchronized. Online payments remain disabled because this site uses HTTP. Enable them after opening the application at its public HTTPS address.':null;
     }
     private static function connectWebhook($secret,$site,$mode){
         $url=$site.'ajax/paymongo_webhook.php';$hooks=self::request('GET','/v1/webhooks',$secret)['data']??[];$hook=null;
         foreach($hooks as $candidate){$a=$candidate['attributes']??[];if(($a['url']??'')===$url && ($a['livemode']??null)===($mode==='live') && in_array('checkout_session.payment.paid',$a['events']??[],true)){$hook=$candidate;break;}}
-        if(!$hook)$hook=self::request('POST','/v1/webhooks',$secret,['data'=>['attributes'=>['url'=>$url,'events'=>['checkout_session.payment.paid']]]],hash('sha256','hook:'.$mode.':'.$url))['data']??[];
+        $events=['checkout_session.payment.paid','payment.paid','payment.failed','payment_intent.succeeded','qrph.expired'];
+        if($hook && array_diff($events,$hook['attributes']['events']??[])){
+            if(!preg_match('/^hook_[A-Za-z0-9]+$/D',$hook['id']??''))throw new DomainException('Invalid webhook reference.');
+            $updated=self::request('PUT','/v1/webhooks/'.$hook['id'],$secret,['data'=>['attributes'=>['url'=>$url,'events'=>array_values(array_unique(array_merge($hook['attributes']['events']??[],$events)))]]])['data']??[];
+            $hook['attributes']=array_merge($hook['attributes'],$updated['attributes']??[]);
+        }
+        if(!$hook)$hook=self::request('POST','/v1/webhooks',$secret,['data'=>['attributes'=>['url'=>$url,'events'=>$events]]],hash('sha256','hook:'.$mode.':'.$url))['data']??[];
         if(($hook['attributes']['status']??'')==='disabled'){
             if(!preg_match('/^hook_[A-Za-z0-9]+$/D',$hook['id']??''))throw new DomainException('PayMongo returned an invalid webhook identifier.');
             self::request('POST','/v1/webhooks/'.$hook['id'].'/enable',$secret);
@@ -156,19 +185,27 @@ class PayMongo {
         if($state!=='expired')throw new DomainException('The checkout was not expired. Its payment may be paid or still processing; check the order status before accepting another payment.');
     }
     public static function assertLocalRefundAllowed($sale){
+        require_once __DIR__.'/PosQrPayment.php';
+        if(PosQrPayment::ready() && RecipeInventory::rows("SELECT id FROM pos_qr_payments WHERE sale_id=? AND state='paid' LIMIT 1",'i',[$sale]))throw new DomainException('Refund this QR Ph payment through PayMongo and reconcile it; a local refund does not return the customer funds.');
         if(self::ready() && RecipeInventory::rows("SELECT id FROM paymongo_payments WHERE sale_id=? AND state='paid' LIMIT 1",'i',[$sale]))throw new DomainException('This is a PayMongo payment. A local refund cannot return gateway funds. Ask an administrator to refund and reconcile it through PayMongo.');
     }
     public static function adminPayments(){if(!self::ready())return [];return RecipeInventory::rows('SELECT p.id,p.state,p.mode,p.amount_cents,p.created_at,p.session_id,o.tracking_number,b.name branch_name FROM paymongo_payments p JOIN online_orders o ON o.id=p.order_id LEFT JOIN branches b ON b.id=p.branch_id ORDER BY p.id DESC LIMIT 30');}
     public static function reconcile($id,$actor){if((int)($_SESSION['user']['id']??0)!==(int)$actor || !User::has_permission($actor,'manage_settings'))throw new DomainException('You cannot reconcile online payments.');$p=RecipeInventory::rows('SELECT session_id FROM paymongo_payments WHERE id=?','i',[(int)$id])[0]??null;if(!$p || !$p['session_id'])throw new DomainException('No checkout session was recorded. Contact PayMongo to reconcile this attempt before another payment is accepted.');self::verify($p['session_id']);}
+    public static function verifySignature($body,$signature,$secret,$mode){
+        if(!is_string($signature)||strlen($signature)>1000)throw new DomainException('Invalid notification signature.');
+        $parts=[];foreach(explode(',',$signature) as $part){$pair=explode('=',trim($part),2);if(count($pair)===2){if(isset($parts[$pair[0]]))throw new DomainException('Duplicate signature field.');$parts[$pair[0]]=$pair[1];}}
+        $timestamp=$parts['t']??'';$value=$parts[$mode==='live'?'li':'te']??'';
+        if($secret===''||!ctype_digit($timestamp)||abs(time()-(int)$timestamp)>300||!preg_match('/^[a-f0-9]{64}$/D',$value)||!hash_equals(hash_hmac('sha256',$timestamp.'.'.$body,$secret),$value))throw new DomainException('Invalid notification signature.');
+    }
     public static function webhook($body,$signature){
+        require_once __DIR__.'/PaymentSecurity.php';
+        if(PaymentSecurity::ready() && PaymentSecurity::webhook($body,$signature))return;
         $json=json_decode($body,true);if(!is_array($json))throw new DomainException('Invalid notification.');
         $event=$json['data']['attributes']??$json['data']??[];$type=$event['type']??'';
         if($type!=='checkout_session.payment.paid')return;
         $session=$event['data']['id']??'';if(!is_string($session))throw new DomainException('Invalid session.');
         $p=RecipeInventory::rows('SELECT * FROM paymongo_payments WHERE session_id=?','s',[$session])[0]??null;if(!$p)throw new DomainException('Unknown session.');
-        $secret=self::decrypt($p['webhook_cipher']);$parts=[];foreach(explode(',',$signature) as $part){$pair=explode('=',trim($part),2);if(count($pair)===2)$parts[$pair[0]]=$pair[1];}
-        $timestamp=$parts['t']??'';$value=$parts[$p['mode']==='live'?'li':'te']??'';
-        if($secret===''||!ctype_digit($timestamp)||abs(time()-(int)$timestamp)>300||!hash_equals(hash_hmac('sha256',$timestamp.'.'.$body,$secret),$value))throw new DomainException('Invalid notification signature.');
+        self::verifySignature($body,$signature,self::decrypt($p['webhook_cipher']),$p['mode']);
         self::verify($session);
     }
 }

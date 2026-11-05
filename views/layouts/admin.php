@@ -12,8 +12,12 @@
 </head>
 
 <body>
+  <?php
+  $current_admin_route = $_GET['route'] ?? '';
+  $hide_mobile_global_header = (strpos($current_admin_route, 'inventory/') === 0 || $current_admin_route === 'admin/reports' || in_array($current_admin_route, ['pos/history','pos/credit','pos/shifts','admin/online_orders','inventory/categories','inventory/recipes','inventory/suppliers','inventory/purchases','inventory/purchase_reports','inventory/transfers','inventory/logs','admin/expenses','admin/branches','admin/promotions','admin/pricing','admin/users','admin/roles','admin/activity_logs'], true));
+  ?>
   <!--  Body Wrapper -->
-  <div class="page-wrapper" id="main-wrapper" data-layout="vertical" data-navbarbg="skin6" data-sidebartype="full"
+  <div class="page-wrapper<?= $hide_mobile_global_header ? ' no-mobile-global-header' : '' ?><?= in_array($current_admin_route, ['pos/history','pos/credit','pos/shifts','admin/online_orders','inventory/categories','inventory/recipes','inventory/suppliers','inventory/purchases','inventory/purchase_reports','inventory/transfers','inventory/logs','admin/expenses','admin/branches','admin/promotions','admin/pricing','admin/users','admin/roles','admin/activity_logs'], true) ? ' history-mobile-focus' : '' ?>" id="main-wrapper" data-layout="vertical" data-navbarbg="skin6" data-sidebartype="full"
     data-sidebar-position="fixed" data-header-position="fixed">
 
     <!-- Reusable AuroraTabs Sidebar -->

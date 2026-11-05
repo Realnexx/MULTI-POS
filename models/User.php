@@ -10,7 +10,7 @@ class User {
         foreach ($roles as $name) {
             $key = strtolower(str_replace([' ', '_', '-'], '', $name));
             if ($key !== 'customer') { $staff = true; if (!$global) $role = $name; }
-            if (in_array($key, ['admin', 'superadmin'], true)) { $global = true; $role = $name; }
+            if ($key === 'superadmin') { $global = true; $role = $name; }
         }
         $branchId = !empty($user['branch_id']) ? (int)$user['branch_id'] : null;
         $branchName = null;
@@ -20,10 +20,68 @@ class User {
             $branchName = $stmt->get_result()->fetch_assoc()['name'] ?? null; $stmt->close();
             if (!$branchName) $branchId = null;
         }
-        return ['staff'=>$staff, 'global'=>$global, 'role'=>$role, 'branch_id'=>$branchId,
+        $admin = false;
+        foreach ($roles as $name) if (strtolower(str_replace([' ', '_', '-'], '', $name)) === 'admin') $admin = true;
+        $ids = [];
+        if (!$global && $admin) {
+            // A missing migration fails closed to the existing single assignment.
+            $ready = $conn->query("SHOW TABLES LIKE 'admin_branch_access'");
+            if ($ready && $ready->num_rows) {
+                $stmt = $conn->prepare("SELECT a.branch_id FROM admin_branch_access a JOIN branches b ON b.id=a.branch_id WHERE a.user_id=? AND b.status='Active'");
+                $stmt->bind_param('i',$id); $stmt->execute();
+                $ids = array_map('intval',array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC),'branch_id')); $stmt->close();
+            }
+        }
+        if ($branchId) $ids[] = $branchId;
+        $ids = array_values(array_unique($ids)); sort($ids);
+        if (!$global && $admin && $ids) {
+            $requested = $_POST['branch_id'] ?? $_GET['branch_id'] ?? $_SESSION['admin_active_branch'][$id] ?? $branchId;
+            $branchId = in_array((int)$requested,$ids,true) ? (int)$requested : ($branchId ?: $ids[0]);
+            $stmt=$conn->prepare('SELECT name FROM branches WHERE id=?');$stmt->bind_param('i',$branchId);$stmt->execute();$branchName=$stmt->get_result()->fetch_assoc()['name']??null;$stmt->close();
+        }
+        return ['staff'=>$staff, 'global'=>$global, 'admin'=>$admin, 'branch_ids'=>$ids, 'role'=>$role, 'branch_id'=>$branchId,
             'branch'=>$global ? 'All Branches' : ($branchName ?: 'No branch assigned')];
     }
     public static function has_all_branch_access($id) { return self::access_context($id)['global']; }
+    public static function can_select_branch($id) { $c=self::access_context($id); return $c['global'] || $c['admin']; }
+    public static function can_access_branch($user, $branch) {
+        $c=self::access_context($user); return $c['global'] || ($branch && in_array((int)$branch,$c['branch_ids'],true));
+    }
+    public static function can_transfer_between($user,$from,$to) {
+        $c=self::access_context($user);
+        if($c['global'])return true;
+        if($c['admin'])return self::can_access_branch($user,$from)&&self::can_access_branch($user,$to);
+        if((int)$c['branch_id']!==(int)$from)return false;
+        global $conn;
+        $ready=$conn->query("SHOW TABLES LIKE 'admin_branch_access'");
+        if(!$ready || !$ready->num_rows)return false;
+        $stmt=$conn->prepare("SELECT 1 FROM admin_branch_access a JOIN admin_branch_access b ON b.user_id=a.user_id JOIN users owner_user ON owner_user.id=a.user_id AND owner_user.deleted_at IS NULL JOIN user_roles ur ON ur.user_id=a.user_id JOIN roles r ON r.id=ur.role_id WHERE a.branch_id=? AND b.branch_id=? AND LOWER(REPLACE(REPLACE(REPLACE(r.name,' ',''),'_',''),'-',''))='admin' LIMIT 1");
+        $stmt->bind_param('ii',$from,$to);$stmt->execute();$allowed=(bool)$stmt->get_result()->fetch_assoc();$stmt->close();return $allowed;
+    }
+    public static function assert_branch($branch) {
+        if (!self::can_access_branch((int)($_SESSION['user']['id']??0),$branch)) throw new DomainException('This branch is not assigned to your account.');
+        return (int)$branch;
+    }
+    public static function scoped_branch($branch=null) {
+        $c=self::access_context((int)($_SESSION['user']['id']??0));
+        if ($c['global']) return $branch ? (int)$branch : null;
+        $branch=$branch ?: $c['branch_id'];
+        return self::assert_branch($branch);
+    }
+    public static function assign_admin_branches($user, array $branches) {
+        if (!self::is_superadmin((int)($_SESSION['user']['id']??0))) throw new DomainException('Only Superadmin can assign Admin branches.');
+        global $conn;
+        $ids=array_values(array_unique(array_map('intval',$branches)));
+        foreach($ids as $branch) { $stmt=$conn->prepare("SELECT id FROM branches WHERE id=? AND status='Active'");$stmt->bind_param('i',$branch);$stmt->execute();if(!$stmt->get_result()->fetch_assoc())throw new DomainException('Select active branches.');$stmt->close(); }
+        $conn->begin_transaction();
+        try {
+            $stmt=$conn->prepare('DELETE FROM admin_branch_access WHERE user_id=?');$stmt->bind_param('i',$user);$stmt->execute();$stmt->close();
+            foreach($ids as $branch){$stmt=$conn->prepare('INSERT INTO admin_branch_access(user_id,branch_id) VALUES(?,?)');$stmt->bind_param('ii',$user,$branch);$stmt->execute();$stmt->close();}
+            $primary=$ids[0]??null;$stmt=$conn->prepare('UPDATE users SET branch_id=? WHERE id=?');$stmt->bind_param('ii',$primary,$user);$stmt->execute();$stmt->close();
+            $conn->commit();
+        } catch(Throwable $e){$conn->rollback();throw $e;}
+    }
+
     public static function landing_route($id) {
         $context = self::access_context($id);
         if (!$context['staff']) return 'home';
@@ -63,7 +121,13 @@ class User {
 
     // Exclude any account carrying a Super Admin role, including multi-role accounts.
     private static function directory_condition() {
-        return "u.deleted_at IS NULL AND NOT EXISTS (
+        $scope='';
+        $actor=(int)($_SESSION['user']['id']??0);
+        if ($actor && !self::is_superadmin($actor)) {
+            $c=self::access_context($actor);
+            $scope=' AND u.branch_id IN ('.implode(',', $c['branch_ids'] ?: [0]).')';
+        }
+        return "u.deleted_at IS NULL $scope AND NOT EXISTS (
             SELECT 1 FROM user_roles hidden_ur
             INNER JOIN roles hidden_r ON hidden_r.id = hidden_ur.role_id
             WHERE hidden_ur.user_id = u.id
@@ -349,8 +413,13 @@ class User {
         global $conn;
         if(self::is_superadmin($actor)) return true;
         if(self::is_superadmin($target)) return false;
+        if(self::access_context($target)['admin']) return false;
         $stmt=$conn->prepare('SELECT DISTINCT p.name FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=?');
         $stmt->bind_param('i',$target);$stmt->execute();$permissions=$stmt->get_result()->fetch_all(MYSQLI_ASSOC);$stmt->close();
+        $targetUser=self::find_by_id($target);
+        if(!$targetUser || !self::can_access_branch($actor,$targetUser['branch_id'])) return false;
+        $targetContext=self::access_context($target);
+        foreach($targetContext['branch_ids'] as $branch) if(!self::can_access_branch($actor,$branch)) return false;
         foreach($permissions as $permission) if(!self::has_permission($actor,$permission['name'])) return false;
         return true;
     }

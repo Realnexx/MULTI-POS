@@ -13,15 +13,20 @@ class ActivityLog {
         return $stmt->execute();
     }
 
+    private static function scope($column='user_id') {
+        require_once __DIR__.'/User.php';
+        $actor=(int)($_SESSION['user']['id']??0);
+        return $actor && !User::is_superadmin($actor) ? $column.'='.$actor : '1=1';
+    }
     public static function countAll() {
         global $conn;
-        $res = $conn->query("SELECT COUNT(*) as count FROM activity_logs");
+        $res = $conn->query("SELECT COUNT(*) as count FROM activity_logs WHERE ".self::scope());
         return $res->fetch_assoc()['count'];
     }
 
     public static function countFiltered($filters = []) {
         global $conn;
-        $where = ["1=1"];
+        $where = [self::scope()];
         $params = [];
         $types = "";
 
@@ -67,7 +72,7 @@ class ActivityLog {
 
     public static function getDTLogs($start, $length, $filters = [], $order_col = 'created_at', $order_dir = 'DESC') {
         global $conn;
-        $where = ["1=1"];
+        $where = [self::scope('l.user_id')];
         $params = [];
         $types = "";
 

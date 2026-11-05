@@ -7,6 +7,13 @@ require_once __DIR__.'/ActivityLog.php';
 /** Quantity transfers preserve product ownership and use the inventory ledger. */
 class StockTransfer
 {
+    public static function pageLink($id){
+        $actor=(int)$_SESSION['user']['id'];$refs=&$_SESSION['transfer_page_refs'];if(!is_array($refs))$refs=[];
+        foreach($refs as $ref=>$entry)if($entry['actor']===$actor && $entry['id']===(int)$id)return '?route=inventory/transfers&ref='.$ref;
+        $ref=bin2hex(random_bytes(24));$refs[$ref]=['actor'=>$actor,'id'=>(int)$id];if(count($refs)>500)array_shift($refs);
+        return '?route=inventory/transfers&ref='.$ref;
+    }
+
     public static function permissions() { return ['transfer_products','approve_stock_transfers','receive_stock_transfers','view_stock_transfers']; }
     public static function ready() { return (int)RecipeInventory::rows("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('stock_transfers','stock_transfer_items','stock_transfer_allocations','stock_transfer_events')")[0]['n']===4; }
     private static function actor($permission, $branch=null) {
@@ -14,7 +21,7 @@ class StockTransfer
         if (!User::has_permission($actor,$permission)) throw new DomainException('You do not have permission for this transfer action.');
         if($branch!==null) {
             $context=User::access_context($actor);
-            if(!$context['global'] && (int)$context['branch_id']!==(int)$branch) throw new DomainException('This transfer action belongs to another branch.');
+            if(!$context['global'] && !User::can_access_branch($actor,$branch)) throw new DomainException('This transfer action belongs to another branch.');
         }
         return $actor;
     }
@@ -42,7 +49,7 @@ class StockTransfer
         RecipeInventory::complete($operation,$id,$details);
     }
     public static function create($from,$to,array $items,$notes,$key) {
-        $from=self::activeBranch($from);$to=self::activeBranch($to);$actor=self::actor('transfer_products',$from);
+        $from=self::activeBranch($from);$to=self::activeBranch($to);$actor=self::actor('transfer_products',$from);if(!User::can_transfer_between($actor,$from,$to))throw new DomainException('Transfers must stay within the same assigned Admin branches.');
         if($from===$to) throw new DomainException('Choose different source and destination branches.');
         if(!$items || count($items)>50) throw new DomainException('Add between 1 and 50 stock items.');
         $notes=trim((string)$notes);if(strlen($notes)>4000) throw new DomainException('Notes are too long.');
@@ -144,14 +151,15 @@ class StockTransfer
     public static function listing() {
         $actor=(int)$_SESSION['user']['id'];$allowed=false;foreach(self::permissions() as $p) $allowed=$allowed || User::has_permission($actor,$p);
         if(!$allowed) throw new DomainException('Transfer viewing permission is required.');
-        $context=User::access_context($actor);$scope=$context['global'] ? '' : ' WHERE (t.source_branch_id='.(int)$context['branch_id'].' OR t.destination_branch_id='.(int)$context['branch_id'].')';
+        $context=User::access_context($actor);$scope=$context['global'] ? '' : ' WHERE t.source_branch_id IN ('.implode(',', $context['branch_ids'] ?: [0]).') AND t.destination_branch_id IN ('.implode(',', $context['branch_ids'] ?: [0]).')';
+        if(!$context['global']&&!$context['admin']) $scope=' WHERE (t.source_branch_id='.(int)$context['branch_id'].' OR t.destination_branch_id='.(int)$context['branch_id'].')';
         return RecipeInventory::rows('SELECT t.*,s.name source_branch,d.name destination_branch,u.name requester FROM stock_transfers t JOIN branches s ON s.id=t.source_branch_id JOIN branches d ON d.id=t.destination_branch_id JOIN users u ON u.id=t.requested_by'.$scope.' ORDER BY t.id DESC');
     }
     public static function detail($id) {
         $rows=RecipeInventory::rows('SELECT * FROM stock_transfers WHERE id=?','i',[(int)$id]);if(!$rows) throw new DomainException('Transfer not found.');$t=$rows[0];
         $actor=(int)$_SESSION['user']['id'];$allowed=false;foreach(self::permissions() as $p) $allowed=$allowed || User::has_permission($actor,$p);
         if(!$allowed) throw new DomainException('Transfer viewing permission is required.');
-        $c=User::access_context($actor);if(!$c['global'] && !in_array((int)$c['branch_id'],[(int)$t['source_branch_id'],(int)$t['destination_branch_id']],true)) throw new DomainException('This transfer belongs to another branch.');
+        $c=User::access_context($actor);if(!$c['global'] && ($c['admin'] ? (!User::can_access_branch($actor,$t['source_branch_id']) || !User::can_access_branch($actor,$t['destination_branch_id'])) : !in_array((int)$c['branch_id'],[(int)$t['source_branch_id'],(int)$t['destination_branch_id']],true))) throw new DomainException('This transfer belongs to another branch.');
         $t['items']=RecipeInventory::rows('SELECT * FROM stock_transfer_items WHERE transfer_id=? ORDER BY id','i',[$id]);
         $t['events']=RecipeInventory::rows('SELECT e.*,u.name actor_name FROM stock_transfer_events e JOIN users u ON u.id=e.actor_id WHERE transfer_id=? ORDER BY e.id','i',[$id]);
         return $t;

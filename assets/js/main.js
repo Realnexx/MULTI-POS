@@ -384,6 +384,8 @@ function closeConfirmModal() {
 }
 // Process Checkout
 function processCheckout() {
+    if(['Split','Credit'].includes($('#paymentMethod').val())){window.posSplitStart?.();return;}
+    if($('#paymentMethod').val()==='QR Ph'){window.posQrStart?.();return;}
     const totalText = $('#cartTotal').text().replace('₱', '').replace(',', '');
     const total = parseFloat(totalText) || 0;
     const tendered = parseFloat($('#amountTendered').val()) || 0;
@@ -456,7 +458,10 @@ function updateProductStocks(updatedStocks) {
             card.data('product-stock', item.stock); // update jQuery cache
             // Update opacity & badge wrapper
             const badgeWrapper = card.find('.stock-badge-wrapper');
-            if (item.stock <= 0) {
+            if (card.attr('data-stock-untracked') === '1') {
+                card.removeClass('opacity-50');
+                badgeWrapper.html('<span class="bg-emerald-500/90 backdrop-blur-md text-white text-[10px] px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider shadow-sm flex items-center gap-1" title="Inventory tracking is disabled for this product"><span class="material-symbols-outlined text-[12px] font-bold">info</span> Stock not tracked</span>');
+            } else if (item.stock <= 0) {
                 card.addClass('opacity-50');
                 badgeWrapper.html(`
                     <span class="bg-error/90 backdrop-blur-md text-on-error text-[10px] px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
@@ -530,6 +535,7 @@ function setPaymentMethod(method) {
     }
     
     calculateChange();
+    window.posQrSelection?.(method);
 }
 // Open Payment Modal
 function openPaymentModal() {
@@ -556,6 +562,8 @@ function openPaymentModal() {
     modal.addClass('opacity-100').removeClass('opacity-0');
     modalContent.addClass('scale-100').removeClass('scale-95');
     
+    window.posQrRestore?.();
+    window.posSplitOpen?.();
     // Automatically focus and select the Amount Tendered text box for fast cashier typing
     setTimeout(() => {
         $('#amountTendered').focus().select();
@@ -802,6 +810,7 @@ function showReceiptModal(saleId) {
                                 <span class="text-primary text-xl font-black tracking-wide">₱${parseFloat(sale.final_amount).toFixed(2)}</span>
                             </div>
                         </div>
+                        ${(res.receipt?.payment_parts || []).map(part => `<div class="flex justify-between text-xs py-1"><span>${part.method === 'Credit' ? 'Credit / Utang (owed)' : part.method === 'Cash' ? 'Cash' : 'QR Ph'}</span><strong>PHP ${(Number(part.amount_cents)/100).toFixed(2)}</strong></div>`).join('')}
                         <!-- Payment details and Change Banner -->
                         <div class="bg-[#fcfbf7] border border-[#e8e7df] rounded-2xl p-4 space-y-2.5 mb-5 text-xs text-[#444648] shadow-xs">
                             <div class="flex justify-between items-center">

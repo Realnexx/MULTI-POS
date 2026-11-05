@@ -495,6 +495,91 @@ select.form-select-sm,
 .his-wrapper a:focus-visible,.his-wrapper button:focus-visible { outline:3px solid #64cfe0; outline-offset:3px; }
 @media(max-width:575px) { .his-wrapper .filter-card,.his-wrapper .aurora-card { padding:16px !important; } .his-kpi-value { font-size:1.65rem; } .his-page-header>div:last-child { flex-wrap:wrap; } }
 @media(prefers-reduced-motion:reduce) { .his-kpi-card,.his-wrapper .form-select-solid,.his-wrapper .form-control-solid { transition:none !important; } .his-kpi-card:hover { transform:none; } }
+
+.his-mobile-back{display:none}
+@media screen and (max-width:1199px){
+ #main-wrapper.history-mobile-focus .app-header,#main-wrapper.history-mobile-focus .admin-bottom-nav{display:none!important}
+ #main-wrapper.history-mobile-focus .body-wrapper{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+ #main-wrapper.history-mobile-focus[data-layout=vertical][data-header-position=fixed] .body-wrapper .body-wrapper-inner>.container-fluid{padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+ .his-mobile-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:10px 14px;margin-bottom:16px;border:1px solid #d9e6ee;background:#fff;border-radius:10px;color:#38758e;font-size:12px;font-weight:650;text-decoration:none}
+ .his-mobile-back:focus-visible{outline:3px solid #7fc7d6;outline-offset:3px}
+ .his-wrapper .table-responsive{overflow:visible}
+ #transactions-table{display:block;width:100%!important;min-width:0;table-layout:auto}
+ #transactions-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #transactions-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%}
+ #transactions-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;background:#fff;border:1px solid #dfe9f1;border-radius:14px;padding:16px;min-width:0;align-content:start}
+ #transactions-table tbody td{display:block;width:auto!important;min-width:0;border:0;padding:0!important;text-align:left!important;background:transparent!important;overflow-wrap:anywhere;font-size:12px}
+ #transactions-table tbody td:before{content:attr(data-label);display:block;margin-bottom:5px;font-size:10px;font-weight:500;color:#879dab}
+ #transactions-table tbody td:first-child{grid-column:1/-1;padding-bottom:10px!important;border-bottom:1px solid #eaf0f5}
+ #transactions-table tbody td:last-child{grid-column:1/-1;padding-top:10px!important;border-top:1px solid #eaf0f5}
+ #transactions-table tbody .text-truncate{white-space:normal!important;max-width:100%!important;overflow:visible!important}
+ #transactions-table tbody td.dataTables_empty{grid-column:1/-1;text-align:center!important;border:0;padding:20px!important}
+ #transactions-table tbody td.dataTables_empty:before{display:none}
+ #transactions-table_wrapper{min-width:0}
+ #transactions-table_wrapper .row{row-gap:12px}
+ #transactions-table_wrapper .dataTables_paginate{flex-wrap:wrap}
+ #transactions-table tbody td:last-child .btn{min-height:44px}
+}
+@media screen and (max-width:650px){#transactions-table tbody{grid-template-columns:1fr}.his-wrapper .aurora-card{min-width:0}#transactions-table_wrapper .dataTables_info{white-space:normal}}
+
+.his-ledger-tools{display:flex;align-items:center;gap:10px;min-width:0}.his-filter-launch{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:10px;font-size:12px;white-space:nowrap}.his-filter-launch span{background:#e1f2f8;color:#087f98;border-radius:5px;padding:2px 6px;font-size:10px}.his-filter-modal .modal-content{border-radius:18px;overflow:hidden;border:1px solid #deE8ef}.his-filter-modal .modal-header{padding:20px;gap:14px}.his-filter-modal .modal-title{font-size:17px;color:#365d72;display:flex;align-items:center;gap:8px}.his-filter-modal .modal-header p{font-size:11px;color:#8a9eac;margin:5px 0 0}.his-filter-modal .btn-close{margin-left:auto}.his-filter-modal .modal-body{padding:20px}.his-filter-modal .modal-footer{padding:13px 20px}.his-filter-modal .modal-footer .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:10px}.his-filter-modal .filter-label{display:flex;align-items:center;gap:6px;font-size:11px;color:#68859a;margin-bottom:7px}.his-filter-modal .form-select,.his-filter-modal .form-control{min-height:44px;font-size:12px;border-radius:10px;border-color:#dce7ee}.his-filter-modal .filter-applied{border-color:#43a7bd;background:#f0fafc}.his-filter-modal .btn-clear-filter{min-height:44px}.his-filter-modal .modal-body .row{margin-bottom:0}@media(max-width:767px){.his-ledger-tools{width:100%;flex-wrap:wrap}.his-ledger-tools>div{flex:1;min-width:160px}.his-ledger-tools .his-search-input{width:100%!important;min-width:0}}@media(max-width:575px){.his-filter-modal .modal-dialog{margin:0;min-height:100dvh;display:flex;align-items:flex-end}.his-filter-modal .modal-content{max-height:92dvh;border-radius:20px 20px 0 0}.his-filter-modal .modal-body{overflow-y:auto}.his-filter-modal .modal-footer{padding-bottom:calc(13px + env(safe-area-inset-bottom))}.his-filter-modal .modal-footer .btn{width:100%}.his-filter-modal.fade .modal-dialog{transform:translateY(100%)}.his-filter-modal.show .modal-dialog{transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.his-filter-modal.fade .modal-dialog{transition:none}}
+
+/* Compact the history shell while retaining generous field and action targets. */
+@media screen and (max-width:1199px){
+ .his-mobile-back{margin-bottom:10px;padding:8px 12px}
+ .his-page-header{gap:12px!important;margin-bottom:16px}
+ .his-page-title{font-size:25px;line-height:1.2;margin:6px 0!important}
+ .his-page-subtitle{font-size:12px;line-height:1.6;max-width:600px}
+ .his-badge-pill{font-size:9px;padding:5px 9px}
+ .his-page-header>div:last-child{gap:8px!important}
+ .his-page-header>div:last-child .btn{min-height:44px;padding:9px 12px!important;font-size:11px;border-radius:10px!important}
+ .his-kpi-grid{--bs-gutter-x:12px;--bs-gutter-y:12px;margin-bottom:16px!important}
+ .his-kpi-card>.p-4{padding:15px!important}
+ .his-kpi-card .mb-3{margin-bottom:10px!important}
+ .his-kpi-icon{width:32px;height:32px;border-radius:10px}
+ .his-kpi-icon iconify-icon{font-size:20px!important}
+ .his-kpi-value{font-size:24px;line-height:1.25;overflow-wrap:anywhere}
+ .his-kpi-label{font-size:10px;line-height:1.4}
+ .his-ledger-card{padding:16px!important;border-radius:15px;margin-bottom:16px!important}
+ .his-ledger-card>div:first-child{gap:12px!important;margin-bottom:16px!important}
+ .his-ledger-card>div:first-child p{font-size:11px;line-height:1.5}
+ .his-ledger-tools{gap:8px}
+ .his-search-input{min-height:44px;font-size:12px;padding-top:10px;padding-bottom:10px}
+ #transactions-table tbody tr{gap:10px 14px;padding:14px}
+ #transactions-table tbody td:before{margin-bottom:4px}
+ #transactions-table_wrapper .dataTables_length,#transactions-table_wrapper .dataTables_info{font-size:11px}
+ #transactions-table_wrapper .dataTables_length select{min-height:40px}
+ #transactions-table_wrapper .page-link{min-height:44px;min-width:36px;padding:8px}
+}
+@media screen and (max-width:767px){
+ .his-wrapper{padding-bottom:0!important}
+ .his-page-header{flex-direction:row!important;flex-wrap:wrap;align-items:flex-start!important}
+ .his-page-header>div:first-child{flex:1 1 100%}
+ .his-page-header>div:last-child{width:100%;display:grid!important;grid-template-columns:1fr 1fr}
+ .his-page-header>div:last-child .btn{justify-content:center}
+ .his-kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-left:0;margin-right:0}
+ .his-kpi-grid>div{width:auto;padding:0;margin-top:0;min-width:0}
+ .his-kpi-grid>div:first-child{grid-column:1/-1}
+ .his-kpi-grid>div:first-child .his-kpi-card>.p-4{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px}
+ .his-kpi-grid>div:first-child .his-kpi-card .mb-3{grid-row:1/3;margin:0!important;justify-content:flex-start!important}
+ .his-kpi-grid>div:first-child .his-kpi-card .mb-3>span{margin-left:9px}
+ .his-kpi-grid>div:first-child .his-kpi-label{grid-column:2;text-align:right}
+ .his-kpi-grid>div:first-child .his-kpi-value{grid-column:2;text-align:right;font-size:25px}
+ .his-kpi-card>.p-4{padding:12px!important}
+ .his-kpi-card .mb-3>span{font-size:9px!important;padding:3px 7px!important}
+ .his-ledger-card{padding:14px!important}
+ .his-ledger-tools>div{min-width:0;flex:1 1 0}
+ .his-ledger-tools .his-search-input{font-size:11px;padding-left:34px}
+ .his-filter-launch{padding:9px 10px}
+ #transactions-table tbody{gap:10px}
+}
+
+@media screen and (max-width:1199px){
+ #transactions-table .action-cell{display:flex!important;justify-content:flex-start!important;flex-wrap:wrap;gap:8px!important;min-width:0}
+ #transactions-table .action-cell .action-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:6px!important;flex:1 0 auto;min-width:max-content;width:auto!important;height:auto!important;min-height:44px;padding:9px 11px!important;font-size:11px;line-height:1.25;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;border-radius:9px}
+ #transactions-table .action-cell .action-btn i{flex-shrink:0;font-size:12px;line-height:1}
+}
+@media screen and (max-width:1199px){#main-wrapper.history-mobile-focus .admin-more-page{inset:0!important}}
 </style>
 
 <!-- Print Header (Hidden on screen) -->
@@ -504,6 +589,7 @@ select.form-select-sm,
 </div>
 
 <div class="his-wrapper pb-3">
+<button type="button" class="his-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
     <!-- ============ CLEAN PAGE HEADER (No Glassmorphism) ============ -->
     <div class="his-page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
@@ -535,7 +621,7 @@ select.form-select-sm,
     </div>
 
     <!-- ============ ROW 1: KPI STATS CARDS ============ -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 his-kpi-grid">
 
         <!-- Card 1: Revenue -->
         <div class="col-12 col-md-4">
@@ -590,102 +676,17 @@ select.form-select-sm,
 
     </div>
 
-    <!-- ============ ROW 2: FILTERS (BELOW STATS CARD AS REQUESTED) ============ -->
-    <div class="filter-card p-4 mb-4 d-print-none">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <div class="d-flex align-items-center gap-2">
-                <iconify-icon icon="solar:filter-bold-duotone" class="text-primary fs-5"></iconify-icon>
-                <h6 class="fw-bold text-dark mb-0" style="font-size:0.95rem;">Filter Transactions</h6>
-            </div>
-            <span class="text-muted small">Live updates instantly on change</span>
-        </div>
-
-        <form id="filter-form" action="<?= url() ?>" method="GET" class="row g-3 align-items-end">
-            <input type="hidden" name="route" value="pos/history">
-
-            <!-- Branch Filter -->
-            <div class="col-12 col-sm-6 col-lg-2">
-                <label class="filter-label">
-                    <iconify-icon icon="solar:shop-2-line-duotone"></iconify-icon>
-                    <span>Branch</span>
-                </label>
-                <select name="locations[]" id="locationFilter" class="form-select form-select-solid">
-                    <?php if(User::has_all_branch_access($_SESSION['user']['id'])): ?><option value="">All Branches</option><?php endif; ?>
-                    <?php foreach ($active_branches as $b): ?>
-                        <option value="<?= htmlspecialchars($b['name']) ?>" <?= ($selected_location === $b['name']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($b['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <!-- Payment Status Filter -->
-            <div class="col-12 col-sm-6 col-lg-2">
-                <label class="filter-label">
-                    <iconify-icon icon="solar:card-line-duotone"></iconify-icon>
-                    <span>Payment Status</span>
-                </label>
-                <select name="payment_status" id="paymentStatusFilter" class="form-select form-select-solid">
-                    <option value="All" <?= ($selected_status === 'All') ? 'selected' : '' ?>>All Statuses</option>
-                    <option value="Paid" <?= ($selected_status === 'Paid') ? 'selected' : '' ?>>Paid</option>
-                    <option value="Pending" <?= ($selected_status === 'Pending') ? 'selected' : '' ?>>Pending</option>
-                    <option value="Refunded" <?= ($selected_status === 'Refunded') ? 'selected' : '' ?>>Refunded</option>
-                </select>
-            </div>
-
-            <!-- Sales Channel Filter -->
-            <div class="col-12 col-sm-6 col-lg-2">
-                <label class="filter-label">
-                    <iconify-icon icon="solar:screencast-2-line-duotone"></iconify-icon>
-                    <span>Channel</span>
-                </label>
-                <select name="channels[]" id="channelFilter" class="form-select form-select-solid">
-                    <option value="">All Channels</option>
-                    <option value="POS Terminal" <?= ($selected_channel === 'POS Terminal') ? 'selected' : '' ?>>POS Terminal</option>
-                    <option value="Online Store" <?= ($selected_channel === 'Online Store') ? 'selected' : '' ?>>Online Store</option>
-                </select>
-            </div>
-
-            <!-- Date From -->
-            <div class="col-12 col-sm-6 col-lg-2">
-                <label class="filter-label">
-                    <iconify-icon icon="solar:calendar-date-bold-duotone"></iconify-icon>
-                    <span>Date From</span>
-                </label>
-                <input type="date" name="date_from" id="date_from" value="<?= htmlspecialchars($filters['date_from']) ?>" class="form-control form-control-solid">
-            </div>
-
-            <!-- Date To -->
-            <div class="col-12 col-sm-6 col-lg-2">
-                <label class="filter-label">
-                    <iconify-icon icon="solar:calendar-mark-bold-duotone"></iconify-icon>
-                    <span>Date To</span>
-                </label>
-                <input type="date" name="date_to" id="date_to" value="<?= htmlspecialchars($filters['date_to']) ?>" class="form-control form-control-solid">
-            </div>
-
-            <!-- Reset / Clear Button -->
-            <div class="col-12 col-sm-6 col-lg-2 d-flex">
-                <a href="<?= url('?route=pos/history') ?>" id="btn-clear-all" class="btn-clear-filter w-100" title="Reset all filters">
-                    <iconify-icon icon="solar:restart-bold-duotone"></iconify-icon>
-                    <span>Clear Filters</span>
-                </a>
-            </div>
-
-        </form>
-    </div>
-
     <!-- ============ ROW 3: TRANSACTIONS TABLE CARD ============ -->
-    <div class="aurora-card p-4 mb-4">
+    <div class="aurora-card p-4 mb-4 his-ledger-card">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
             <div>
                 <h5 class="fw-bold text-dark mb-1" style="font-size:1.05rem;">Sales Ledger</h5>
                 <p class="text-muted small mb-0 d-print-none">Review past sales, verify payments, and inspect receipt records.</p>
             </div>
-            <div class="d-flex align-items-center gap-2 d-print-none position-relative">
+            <div class="his-ledger-tools d-print-none"><button type="button" class="btn btn-outline-primary his-filter-launch" data-bs-toggle="modal" data-bs-target="#historyFilterModal"><i class="ti ti-filter" aria-hidden="true"></i> Filters <span id="his-filter-count" hidden></span></button><div class="d-flex align-items-center gap-2 d-print-none position-relative">
                 <iconify-icon icon="solar:magnifer-line-duotone" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#9eaac7;font-size:1.05rem;pointer-events:none;"></iconify-icon>
                 <input type="text" id="custom-search" class="his-search-input" placeholder="Search order, cashier, customer..." autocomplete="off">
-            </div>
+            </div></div>
         </div>
 
         <div class="table-responsive">
@@ -711,6 +712,79 @@ select.form-select-sm,
 
 </div>
 
+<div class="modal fade his-filter-modal" id="historyFilterModal" tabindex="-1" aria-labelledby="historyFilterTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><div><h2 class="modal-title" id="historyFilterTitle"><i class="ti ti-filter" aria-hidden="true"></i> Filter transactions</h2><p>Results update automatically as you change filters.</p></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body">        <form id="filter-form" action="<?= url() ?>" method="GET" class="row g-3 align-items-end">
+            <input type="hidden" name="route" value="pos/history">
+
+            <!-- Branch Filter -->
+            <div class="col-12 col-sm-6">
+                <label class="filter-label" for="locationFilter">
+                    <iconify-icon icon="solar:shop-2-line-duotone"></iconify-icon>
+                    <span>Branch</span>
+                </label>
+                <select name="locations[]" id="locationFilter" class="form-select form-select-solid">
+                    <?php if(User::has_all_branch_access($_SESSION['user']['id'])): ?><option value="">All Branches</option><?php endif; ?>
+                    <?php foreach ($active_branches as $b): ?>
+                        <option value="<?= htmlspecialchars($b['name']) ?>" <?= ($selected_location === $b['name']) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($b['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <!-- Payment Status Filter -->
+            <div class="col-12 col-sm-6">
+                <label class="filter-label" for="paymentStatusFilter">
+                    <iconify-icon icon="solar:card-line-duotone"></iconify-icon>
+                    <span>Payment Status</span>
+                </label>
+                <select name="payment_status" id="paymentStatusFilter" class="form-select form-select-solid">
+                    <option value="All" <?= ($selected_status === 'All') ? 'selected' : '' ?>>All Statuses</option>
+                    <option value="Paid" <?= ($selected_status === 'Paid') ? 'selected' : '' ?>>Paid</option>
+                    <option value="Pending" <?= ($selected_status === 'Pending') ? 'selected' : '' ?>>Pending</option>
+                    <option value="Refunded" <?= ($selected_status === 'Refunded') ? 'selected' : '' ?>>Refunded</option>
+                </select>
+            </div>
+
+            <!-- Sales Channel Filter -->
+            <div class="col-12 col-sm-6">
+                <label class="filter-label" for="channelFilter">
+                    <iconify-icon icon="solar:screencast-2-line-duotone"></iconify-icon>
+                    <span>Channel</span>
+                </label>
+                <select name="channels[]" id="channelFilter" class="form-select form-select-solid">
+                    <option value="">All Channels</option>
+                    <option value="POS Terminal" <?= ($selected_channel === 'POS Terminal') ? 'selected' : '' ?>>POS Terminal</option>
+                    <option value="Online Store" <?= ($selected_channel === 'Online Store') ? 'selected' : '' ?>>Online Store</option>
+                </select>
+            </div>
+
+            <!-- Date From -->
+            <div class="col-12 col-sm-6">
+                <label class="filter-label" for="date_from">
+                    <iconify-icon icon="solar:calendar-date-bold-duotone"></iconify-icon>
+                    <span>Date From</span>
+                </label>
+                <input type="date" name="date_from" id="date_from" value="<?= htmlspecialchars($filters['date_from']) ?>" class="form-control form-control-solid">
+            </div>
+
+            <!-- Date To -->
+            <div class="col-12 col-sm-6">
+                <label class="filter-label" for="date_to">
+                    <iconify-icon icon="solar:calendar-mark-bold-duotone"></iconify-icon>
+                    <span>Date To</span>
+                </label>
+                <input type="date" name="date_to" id="date_to" value="<?= htmlspecialchars($filters['date_to']) ?>" class="form-control form-control-solid">
+            </div>
+
+            <!-- Reset / Clear Button -->
+            <div class="col-12 col-sm-6 d-flex">
+                <a href="<?= url('?route=pos/history') ?>" id="btn-clear-all" class="btn-clear-filter w-100" title="Reset all filters">
+                    <iconify-icon icon="solar:restart-bold-duotone"></iconify-icon>
+                    <span>Clear Filters</span>
+                </a>
+            </div>
+
+        </form></div><div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal"><i class="ti ti-check" aria-hidden="true"></i> View results</button></div></div></div></div>
 <!-- ============ RECEIPT MODAL ============ -->
 <div class="modal fade" id="historyReceiptModal" tabindex="-1" aria-labelledby="historyReceiptModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 520px;">
@@ -771,6 +845,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // DATATABLES INITIALIZATION
     // ================================================================
     const table = $('#transactions-table').DataTable({
+        createdRow: function(row){
+            const headers=document.querySelectorAll('#transactions-table thead th');
+            Array.from(row.cells).forEach((cell,index)=>cell.setAttribute('data-label',headers[index]?.textContent.trim() || ''));
+        },
         processing: true,
         serverSide: true,
         ajax: {
@@ -910,10 +988,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function highlightFilters() {
+        let count=0;
         $('#locationFilter, #paymentStatusFilter, #channelFilter, #date_from, #date_to').each(function() {
             const value = this.value;
             this.classList.toggle('filter-applied', Boolean(value && value !== 'All'));
+            if(value && value !== 'All' && (this.id!=='locationFilter' || this.options.length>1))count++;
         });
+        const badge=document.getElementById('his-filter-count');badge.hidden=count===0;badge.textContent=count;
     }
     highlightFilters();
     function reloadAll() {

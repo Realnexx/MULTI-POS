@@ -16,6 +16,8 @@ try {
  reject(function(){BranchOverview::load(1,'2026-02-30','2026-03-01');},'branch overview rejects impossible dates');
  reject(function(){BranchOverview::load(1,'2020-01-01','2026-01-01');},'branch overview limits reporting range to one year');
  reject(function(){BranchOverview::load(999999);},'branch overview rejects missing branch');
+ $conn->query("UPDATE roles SET name='Owner overview fixture' WHERE id=5000");
+ $conn->query("UPDATE roles SET name='Admin' WHERE id=2");
  $conn->query("DELETE rp FROM role_permissions rp JOIN user_roles ur ON ur.role_id=rp.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=2 AND p.name IN ('view_dashboard','view_reports','manage_expenses','view_purchase_orders','create_purchase_orders','approve_purchase_orders','receive_purchases','return_purchases','view_product','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','view_shift_reports')");
  $restrictedOverview=BranchOverview::load(1);
  check($restrictedOverview['sales']===null && $restrictedOverview['expenses']===null && $restrictedOverview['purchases']===null && $restrictedOverview['stock']===null && $restrictedOverview['shifts']===null,'branch management alone does not reveal financial purchasing stock or shift data');

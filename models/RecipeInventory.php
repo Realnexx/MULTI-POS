@@ -63,15 +63,7 @@ class RecipeInventory
     {
         require_once __DIR__ . '/User.php';
         $context = User::access_context($_SESSION['user']['id'] ?? 0);
-        $assigned = $context['branch_id'];
-        if (!$context['global'] && !$assigned) throw new DomainException('Ask an administrator to assign your branch first.');
-        $requested = $requested ? (int) $requested : ($assigned ? (int) $assigned : null);
-        if ($requested !== ($assigned ? (int) $assigned : null)) {
-            require_once __DIR__ . '/User.php';
-            if (!User::has_all_branch_access($_SESSION['user']['id'] ?? 0)) {
-                throw new DomainException('You cannot change stock for another branch.');
-            }
-        }
+        $requested = User::scoped_branch($requested);
         if ($requested !== null && !self::rows('SELECT id FROM branches WHERE id = ?', 'i', [$requested])) {
             throw new DomainException('Select a valid branch.');
         }
@@ -119,6 +111,7 @@ class RecipeInventory
             if ($owner['branch_id'] === null && !User::has_all_branch_access($_SESSION['user']['id'])) throw new DomainException('Only Admin or Superadmin can edit an all-branches recipe.');
             $branch = $owner['branch_id'] === null ? null : self::branch($owner['branch_id']);
             self::lockProducts(array_merge([$id], array_column($ingredients, 'ingredient_id')));
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             $owner = self::product($id);
             $branch = $owner['branch_id'] === null ? null : self::branch($owner['branch_id']);
             if ($owner['product_type'] !== 'recipe') throw new DomainException('Only recipe products can have ingredients.');
@@ -148,6 +141,7 @@ class RecipeInventory
         if (!in_array($mode,['made_to_order','prepared_batch','legacy'],true)) throw new DomainException('Select a valid recipe stock mode.');
         if ($new && $mode === 'legacy') throw new DomainException('Select made to order or prepared batch.');
         if (!$new && $mode !== $p['recipe_mode']) {
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             if (!$reconciled) throw new DomainException('Review existing stock and confirm reconciliation before changing the stock mode.');
             $batches = self::rows('SELECT id FROM product_batches WHERE product_id = ? AND quantity > 0 FOR UPDATE', 'i', [$id]);
             if ($mode === 'made_to_order' && $batches) {
@@ -170,6 +164,7 @@ class RecipeInventory
             || ($old['branch_id'] === null ? null : (int)$old['branch_id']) !== $branch;
         if($changed){require_once __DIR__.'/ProductBundle.php';if(ProductBundle::ready()&&self::rows('SELECT id FROM product_combos WHERE item_product_id=? LIMIT 1 FOR UPDATE','i',[$id]))throw new DomainException('Remove this product from packages before changing its branch or stock unit.');}
         if ($changed) {
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             require_once __DIR__.'/Purchasing.php';
             Purchasing::protectOpenOrders($id);
         }
@@ -185,6 +180,7 @@ class RecipeInventory
             $owner = self::product($id);
             $branch = self::branch($owner['branch_id']);
             self::lockProducts(array_merge([$id], array_filter(array_column($modifiers, 'ingredient_product_id'))));
+            require_once __DIR__.'/PaymentSecurity.php';PaymentSecurity::assertMovable($id);
             $owner = self::product($id);
             $branch = self::branch($owner['branch_id']);
             foreach ($modifiers as $mod) {
@@ -210,14 +206,16 @@ class RecipeInventory
 
     public static function balance($productId, $branch)
     {
+        require_once __DIR__.'/PaymentSecurity.php';
+        $held=PaymentSecurity::held($productId,$branch,class_exists('PosQrPayment',false)?PosQrPayment::reservationPayment():null);
         if (isset(self::$locked[(int)$productId])) {
             $rows=self::rows("SELECT quantity FROM product_batches WHERE product_id = ? AND branch_id <=> ? AND status = 'active' AND quantity > 0 AND (expiry_date IS NULL OR expiry_date >= ".self::expiryDateSql().") ORDER BY id FOR UPDATE",'ii',[$productId,$branch]);
             $sum=0;
             foreach ($rows as $row) $sum+=InventoryQuantity::parse($row['quantity'],true);
-            return $sum;
+            return max(0,$sum-$held);
         }
         $row = self::rows("SELECT COALESCE(SUM(quantity),0) AS qty FROM product_batches WHERE product_id = ? AND branch_id <=> ? AND status = 'active' AND quantity > 0 AND (expiry_date IS NULL OR expiry_date >= ".self::expiryDateSql().")", 'ii', [$productId, $branch])[0];
-        return InventoryQuantity::parse($row['qty'], true);
+        return max(0,InventoryQuantity::parse($row['qty'], true)-$held);
     }
 
     public static function syncTotal($id)
@@ -320,6 +318,8 @@ class RecipeInventory
     {
         if (self::$depth === 0) throw new LogicException('Consumption requires an inventory transaction.');
         $p = self::product($id);
+        require_once __DIR__.'/PaymentSecurity.php';
+        if(PaymentSecurity::held($id,$branch,class_exists('PosQrPayment',false)?PosQrPayment::reservationPayment():null)>0 && self::balance($id,$branch)<$need)throw new DomainException('Stock is reserved for an unresolved QR Ph payment.');
         $sql = "SELECT * FROM product_batches WHERE product_id = ? AND branch_id <=> ? AND quantity > 0";
         $sql .= strpos($component,'waste') === 0 ? " AND status IN ('active','expired')" : " AND status = 'active' AND (expiry_date IS NULL OR expiry_date >= ".self::expiryDateSql().")";
         $params = [$id, $branch]; $types = 'ii';
@@ -483,7 +483,14 @@ class RecipeInventory
             $branch = self::branch($branch);
             if (!$items) throw new DomainException('Cart is empty.');
             if (!in_array($orderType,['Dine-in','Take-out','Online'],true)) throw new DomainException('Invalid order type.');
-            require_once __DIR__.'/CheckoutPolicy.php';CheckoutPolicy::assertMethod($payment,true);
+            require_once __DIR__.'/CheckoutPolicy.php';
+            require_once __DIR__.'/PosQrPayment.php';
+            require_once __DIR__.'/SplitPayment.php';
+            $splitAllowed=SplitPayment::allows($key,$user,$branch);
+            if(in_array($payment,['Split','Credit'],true)&&!$splitAllowed)throw new DomainException('Use a verified split payment plan for this method.');
+            if(!$splitAllowed && $payment!=='QR Ph')CheckoutPolicy::assertMethod($payment,true);
+        if(!$splitAllowed && $payment!=='QR Ph' && (PosQrPayment::active($user)||SplitPayment::active($user)))throw new DomainException('Complete or cancel the pending QR Ph payment first.');
+        if($payment==='QR Ph') { require_once __DIR__.'/PosQrPayment.php'; if(!PosQrPayment::allowsCheckout($key,$user,$branch)) throw new DomainException('QR Ph must be confirmed by PayMongo before completing the sale.'); }
             $payload = [$items,(string)$discount,(string)$tendered,$payment,$orderType,$promoContext];
             $op = self::operation('sale',$key,$payload,$user,$branch);
             if ($op['result_id'] !== null) return (int)$op['result_id'];

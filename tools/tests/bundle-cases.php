@@ -43,6 +43,7 @@ $setupReport=RecipeInventory::capacityReport($brokenPackage,1);
 check(strpos($setupReport['branches'][0]['problem'],'Included product "Unconfigured burger"')!==false&&strpos($setupReport['branches'][0]['problem'],'no recipe')!==false,'Package setup error identifies the included product whose recipe is missing');
 RecipeInventory::query("DELETE rp FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=2 AND p.name='edit_product'");reject(function()use($bundle,$contents){ProductBundle::save($bundle,$contents);},'Bundle editing enforces database product permissions');
 
+$conn->query("UPDATE roles SET name='Superadmin' WHERE id=2");
 // History must follow transaction ownership, even if the cashier moves branches.
 $_SESSION['user']=['id'=>2,'branch_id'=>1];
 RecipeInventory::query('UPDATE sales SET branch_id=2 WHERE id=?','i',[$finishedSale]);
@@ -59,7 +60,7 @@ check(Sale::get_filtered_stats()['orders']===Sale::get_filtered_sales_count(),'S
 RecipeInventory::query('UPDATE users SET branch_id=NULL WHERE id=1');
 check(Sale::get_filtered_sales_count()===0&&Sale::get_filtered_stats()['orders']===0,'Unassigned staff history fails closed');
 $_SESSION['user']=['id'=>2,'branch_id'=>1];
-check(Sale::get_filtered_sales_count()===(int)RecipeInventory::rows('SELECT COUNT(*) n FROM sales')[0]['n'],'Administrator can oversee sales across branches despite having an assigned branch');
+check(Sale::get_filtered_sales_count()===(int)RecipeInventory::rows('SELECT COUNT(*) n FROM sales')[0]['n'],'Superadmin can oversee sales across branches despite having an assigned branch');
 
 // Inventory reports rank only completed sales and keep zero-sales branches.
 $ranked = Sale::get_top_branches_by_sales(100);
@@ -69,3 +70,29 @@ foreach ($ranked as $rankedRow) {
 }
 $emptyPeriod = Sale::get_top_branches_by_sales(100,null,'2099-01-01','2099-01-02');
 check(count($emptyPeriod)===count($ranked) && array_sum(array_column($emptyPeriod,'total_revenue'))==0,'Ranking retains every active branch when the selected period has no sales');
+
+require_once $workspace.'/models/Branch.php';
+// Dedicated isolation fixtures: equal-role Admins must never share branch scope.
+$conn->query("CREATE TABLE IF NOT EXISTS admin_branch_access(user_id INT NOT NULL,branch_id INT NOT NULL,PRIMARY KEY(user_id,branch_id)) ENGINE=InnoDB");
+$conn->query("INSERT INTO roles(id,name) VALUES(30,'Admin')");
+$conn->query("INSERT INTO users(id,name,email,password,branch_id) VALUES(30,'Branch A admin','a-admin@invalid.local','not-a-login',1),(31,'Branch B admin','b-admin@invalid.local','not-a-login',2),(32,'Unassigned admin','empty-admin@invalid.local','not-a-login',NULL)");
+$conn->query('INSERT INTO user_roles(user_id,role_id) VALUES(30,30),(31,30),(32,30)');
+$conn->query('INSERT INTO role_permissions(role_id,permission_id) SELECT 30,id FROM permissions');
+$_SESSION['user']=['id'=>2];User::assign_admin_branches(30,[1]);User::assign_admin_branches(31,[2]);
+$_SESSION['user']=['id'=>30];$_GET=[];$_POST=[];
+check(!User::has_all_branch_access(30)&&User::can_access_branch(30,1)&&!User::can_access_branch(30,2),'Assigned Admin is not global and cannot access a different Admin branch');
+reject(function(){RecipeInventory::branch(2);},'Admin cannot forge the stock branch');
+reject(function(){Sale::get_summary_stats(2);},'Admin cannot read another branch revenue');
+check(count(Branch::for_current_user())===1,'Admin branch selector excludes foreign branches');
+check(count(array_filter(User::get_dt_users(0,100,'',0,'asc'),function($u){return (int)$u['branch_id']!==1;}))===0,'Admin user directory excludes foreign branch accounts');
+check(Sale::find_sale_by_id($finishedSale)===null,'Admin cannot fetch a foreign branch receipt by sale ID');
+check(!User::can_manage_user(30,31),'Equal permissions do not allow editing a foreign Admin');
+reject(function(){User::assign_admin_branches(30,[1,2]);},'Admin cannot expand their own branch assignments');
+$_SESSION['user']=['id'=>32];check(!User::access_context(32)['branch_id'],'New unassigned Admin does not inherit any branch');
+reject(function(){User::scoped_branch();},'Unassigned Admin fails closed');
+$_SESSION['user']=['id'=>2];User::assign_admin_branches(30,[1,2]);
+$_SESSION['user']=['id'=>30];$_GET=['branch_id'=>2];
+check(User::access_context(30)['branch_id']===2&&RecipeInventory::branch(2)===2,'Multi-branch Admin can select a second explicitly assigned branch');
+$_SESSION['user']=['id'=>2];User::assign_admin_branches(30,[1]);
+$_SESSION['user']=['id'=>30];check(!User::can_access_branch(30,2),'Assignment revocation is effective without a new login');
+$_SESSION['user']=['id'=>2];$_GET=[];check(User::has_all_branch_access(2)&&User::can_access_branch(2,2),'Superadmin retains global branch authority');

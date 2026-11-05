@@ -11,7 +11,7 @@ class PosController {
         require_permission('access_pos');
         header('Cache-Control: no-store, private');
 
-        $is_admin = User::has_all_branch_access($_SESSION['user']['id']);
+        $is_admin = User::can_select_branch($_SESSION['user']['id']);
 
         // Handle Branch Reset for Admin
         if ($is_admin && isset($_GET['reset_branch'])) {
@@ -31,6 +31,7 @@ class PosController {
         if ($is_admin) {
             if (isset($_GET['select_branch'])) {
                 $bid = intval($_GET['select_branch']);
+                if (!User::can_access_branch($_SESSION['user']['id'],$bid)) access_denied('This POS branch is not assigned to your account.');
                 require_once __DIR__.'/../models/CashShift.php';
                 if(CashShift::posIntegrated()) {
                     $drawer=RecipeInventory::rows('SELECT branch_id FROM cash_shifts WHERE active_cashier=?','i',[(int)$_SESSION['user']['id']]);
@@ -376,6 +377,7 @@ class PosController {
                             <?= htmlspecialchars($sale['payment_method']) ?>
                         </span>
                     </div>
+                    <?php foreach($receiptPolicy['payment_parts']??[] as $part): ?><div class="payment-row"><span class="payment-label"><?= htmlspecialchars($part['method']==='Credit'?'Credit / Utang (owed)':$part['method'],ENT_QUOTES) ?>:</span><span class="payment-value">₱<?= number_format($part['amount_cents']/100,2) ?></span></div><?php endforeach; ?>
                     <div class="payment-row">
                         <span class="payment-label">Amount Tendered:</span>
                         <span class="payment-value">₱<?= number_format($sale['amount_tendered'], 2) ?></span>

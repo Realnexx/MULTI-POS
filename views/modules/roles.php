@@ -2,7 +2,7 @@
 $title = "Roles and Permissions";
 ob_start();
 ?>
-<section class="access-workspace roles-workspace">
+<section class="access-workspace roles-workspace"><button type="button" class="access-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 
 <!-- Inject Tailwind & Montserrat/Inter Fonts -->
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -1526,7 +1526,7 @@ ob_start();
         });
     });
 </script>
-<link rel="stylesheet" href="<?= url('assets/css/access-management.css') ?>">
+<link rel="stylesheet" href="<?= url('assets/css/access-management.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/access-management.css') ?>">
 </section>
 <?php
 $content = ob_get_clean();

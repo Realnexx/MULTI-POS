@@ -32,6 +32,7 @@ if (isset($_SESSION['user']['id'])) {
 
 <link rel="stylesheet" href="<?= url('assets/css/expense-management.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/expense-management.css') ?>">
 <div id="tw-expenses" class="expenses-workspace">
+<button type="button" class="expenses-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
     <header class="expenses-heading">
 <div class="expenses-title">
 <span class="material-symbols-outlined">account_balance_wallet</span>

@@ -201,6 +201,8 @@ class Sale
 
     public static function get_top_selling_products($limit = 3, $branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $branch_cond = '';
         if ($branch_id !== null) {
@@ -238,13 +240,19 @@ class Sale
     {
         global $conn;
         $where_clauses = ["1=1"];
-        // Staff cannot change their history scope through forged location filters.
-        if (!empty($_SESSION['user']['id']) && !User::has_all_branch_access($_SESSION['user']['id'])) unset($filters['locations']);
         if (!empty($_SESSION['user']['id']) && !User::has_all_branch_access($_SESSION['user']['id'])) {
             $context = User::access_context($_SESSION['user']['id']);
-            $where_clauses[] = 's.branch_id = ' . (int)($context['branch_id'] ?? 0);
+            $branch=(int)($context['branch_id']??0);
+            if($context['admin'] && !empty($filters['locations'])) {
+                $name=(string)reset($filters['locations']);
+                $stmt=$conn->prepare('SELECT id FROM branches WHERE name=?');$stmt->bind_param('s',$name);$stmt->execute();$selected=$stmt->get_result()->fetch_assoc();$stmt->close();
+                if(!$selected || !User::can_access_branch($_SESSION['user']['id'],$selected['id'])) throw new DomainException('This branch is not assigned to your account.');
+                $branch=(int)$selected['id'];
+            } elseif($context['admin'] && !empty($filters['branch_id'])) $branch=User::scoped_branch($filters['branch_id']);
+            unset($filters['locations']);
+            $where_clauses[]='s.branch_id = '.$branch;
         } elseif (!empty($filters['branch_id'])) {
-            $where_clauses[] = 's.branch_id = ' . (int)$filters['branch_id'];
+            $where_clauses[]='s.branch_id = '.(int)$filters['branch_id'];
         }
 
         // Search term
@@ -363,6 +371,8 @@ class Sale
 
     public static function get_total_sales_count($branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT COUNT(*) as count FROM sales s WHERE 1=1";
         if ($branch_id !== null) {
@@ -465,6 +475,8 @@ class Sale
 
     public static function get_dt_sales($start, $length, $search, $order_col, $order_dir, $branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $order_dir = strtoupper((string)$order_dir) === 'ASC' ? 'ASC' : 'DESC';
 
@@ -514,6 +526,8 @@ class Sale
 
     public static function count_dt_sales_filtered($search, $branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         if (empty($search) && !$start_date && !$end_date)
             return self::get_total_sales_count($branch_id);
@@ -557,6 +571,8 @@ class Sale
 
     public static function get_summary_stats($branch_id = null, $start_date = null, $end_date = null)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $branch_id=User::scoped_branch($branch_id); }
+
         global $conn;
         $sql = "SELECT 
                     SUM(final_amount) as revenue,

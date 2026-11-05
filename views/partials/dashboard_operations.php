@@ -17,8 +17,8 @@
             <div class="do-panel-heading"><div><h3><?= $heading ?></h3><p><?= $display_date ?> · <?= $display_branch ?></p></div><?php if($key==='branches'): ?><div class="branch-share-heading"><span><?= count($operations['branches']) ?> <?= count($operations['branches'])===1?'branch':'branches' ?></span><button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#branch-share-modal"><i class="ti ti-share" aria-hidden="true"></i> Share</button></div><?php endif; ?></div>
             <?php if ($key==='branches' && $can_choose_branch): ?><p class="do-note">Choose All Branches in the branch filter to compare the entire active branch network.</p><?php endif; ?>
             <div class="do-table-scroll"><table><thead><tr><th scope="col"><?= $key==='branches'?'Branch':'Method' ?></th><th scope="col">Transactions</th><th scope="col">Sales</th></tr></thead><tbody>
-            <?php foreach($operations[$key] as $row): ?><tr><th scope="row"><?= htmlspecialchars($key==='branches'?$row['name']:($row['payment_method'] ?: 'Unspecified')) ?></th><td><?= number_format($row['transactions']) ?></td><td>₱<?= number_format($row['total'],2) ?></td></tr><?php endforeach; ?>
-            <?php if(!$operations[$key]): ?><tr><td colspan="3">No data available in this scope.</td></tr><?php endif; ?>
+            <?php foreach($operations[$key] as $row): ?><tr><th scope="row" data-label="<?= $key==='branches'?'Branch':'Method' ?>"><?= htmlspecialchars($key==='branches'?$row['name']:($row['payment_method'] ?: 'Unspecified')) ?></th><td data-label="Transactions"><?= number_format($row['transactions']) ?></td><td data-label="Sales">₱<?= number_format($row['total'],2) ?></td></tr><?php endforeach; ?>
+            <?php if(!$operations[$key]): ?><tr class="do-empty-row"><td colspan="3">No data available in this scope.</td></tr><?php endif; ?>
             </tbody></table></div>
         </article>
         <?php endforeach; ?>
@@ -31,7 +31,7 @@
         <?php if(!$operations['shifts_ready']): ?><p class="do-note">Shift tracking is not set up yet.</p>
         <?php elseif(!$operations['shifts']): ?><p class="do-clear">No shifts currently require attention.</p>
         <?php else: ?><div class="do-table-scroll"><table><thead><tr><th scope="col">Cashier / branch</th><th scope="col">Shift</th><th scope="col">Status</th><th scope="col">Cash difference</th></tr></thead><tbody>
-        <?php foreach($operations['shifts'] as $shift): ?><tr><th scope="row"><?= htmlspecialchars($shift['cashier_name']) ?><small><?= htmlspecialchars($shift['branch_name']) ?></small></th><td>#<?= (int)$shift['id'] ?></td><td><?= htmlspecialchars(ucwords(str_replace('_',' ',$shift['status']))) ?></td><td><?= $shift['difference']===null?'Not closed':'₱'.number_format($shift['difference'],2) ?></td></tr><?php endforeach; ?>
+        <?php foreach($operations['shifts'] as $shift): ?><tr><th scope="row" data-label="Cashier / branch"><?= htmlspecialchars($shift['cashier_name']) ?><small><?= htmlspecialchars($shift['branch_name']) ?></small></th><td data-label="Shift">#<?= (int)$shift['id'] ?></td><td data-label="Status"><?= htmlspecialchars(ucwords(str_replace('_',' ',$shift['status']))) ?></td><td data-label="Cash difference"><?= $shift['difference']===null?'Not closed':'₱'.number_format($shift['difference'],2) ?></td></tr><?php endforeach; ?>
         </tbody></table></div><p class="do-note">Showing up to 30 shifts needing attention. Open View shifts for the full list.</p><?php endif; ?>
     </article>
     <?php endif; ?>

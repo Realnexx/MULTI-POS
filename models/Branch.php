@@ -8,7 +8,7 @@ class Branch
         $rows = $activeOnly ? self::get_all_active() : self::get_all();
         $context = User::access_context($_SESSION['user']['id'] ?? 0);
         if ($context['global']) return $rows;
-        return array_values(array_filter($rows, function($row) use ($context) { return (int)$row['id'] === $context['branch_id']; }));
+        return array_values(array_filter($rows, function($row) use ($context) { return in_array((int)$row['id'],$context['branch_ids'],true); }));
     }
     public static function get_all_active()
     {
@@ -173,6 +173,14 @@ class Branch
         global $conn;
         $branch_id = intval($branch_id);
         
+        require_once __DIR__.'/User.php';
+        User::assert_branch($branch_id);
+        if (!User::is_superadmin($_SESSION['user']['id'])) {
+            foreach($user_ids as $user) if(!User::can_manage_user($_SESSION['user']['id'],(int)$user) || User::can_select_branch((int)$user)) throw new DomainException('Only Superadmin can move Admin accounts or users outside your branches.');
+            $protected=$conn->query("SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.branch_id=$branch_id AND LOWER(REPLACE(REPLACE(REPLACE(r.name,' ',''),'_',''),'-','')) IN ('admin','superadmin')")->fetch_all(MYSQLI_ASSOC);
+            $preserved=array_map('intval',array_column($protected,'id'));
+            $user_ids=array_unique(array_merge(array_map('intval',$user_ids),$preserved));
+        }
         // 1. Clear all currently assigned users for this branch
         $conn->query("UPDATE users SET branch_id = NULL WHERE branch_id = $branch_id");
 

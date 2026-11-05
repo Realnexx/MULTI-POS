@@ -62,11 +62,11 @@ class CashShiftController
         if ($ready && ($_GET['export'] ?? '')==='csv') {
             try { $rows=CashShift::report($branch,$from,$to); } catch (DomainException $e) { access_denied($e->getMessage()); }
             header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename=cashier-shift-closings.csv');
-            $out=fopen('php://output','w'); fputcsv($out,['Shift','Branch','Register','Cashier','Opened','Closed','Opening float','Cash sales','Electronic sales','Cash refunds','Electronic refunds','Cash-in','Cash-out','Corrections','Expected cash','Counted cash','Overage / shortage','Status','Explanation']);
+            $out=fopen('php://output','w'); fputcsv($out,['Shift','Branch','Register','Cashier','Opened','Closed','Opening float','Cash sales','Electronic sales','Credit repayments Cash','Credit repayments QR Ph','Cash refunds','Electronic refunds','Cash-in','Cash-out','Corrections','Expected cash','Counted cash','Overage / shortage','Status','Explanation']);
             foreach ($rows as $r) {
                 $safe=static function($v){return preg_match('/^[\s]*[=+@-]/u',(string)$v)?"'".$v:$v;};
                 $t=CashShift::totals($r);
-                fputcsv($out,[$r['id'],$safe($r['branch_name']),$safe($r['register_name']),$safe($r['cashier_name']),$r['opened_at'],$r['closed_at'],$r['opening_float'],CashShift::money($t['cash_sales_cents']),CashShift::money($t['electronic_sales_cents']),CashShift::money($t['cash_refunds_cents']),CashShift::money($t['electronic_refunds_cents']),CashShift::money($t['cash_in_cents']),CashShift::money($t['cash_out_cents']),CashShift::money($t['correction_cents']),$r['expected_cash'],$r['counted_cash'],$r['difference'],$r['status'],$safe($r['close_notes'])]);
+                fputcsv($out,[$r['id'],$safe($r['branch_name']),$safe($r['register_name']),$safe($r['cashier_name']),$r['opened_at'],$r['closed_at'],$r['opening_float'],CashShift::money($t['cash_sales_cents']),CashShift::money($t['electronic_sales_cents']),CashShift::money($t['credit_repayments_cash_cents']??0),CashShift::money($t['credit_repayments_qr_cents']??0),CashShift::money($t['cash_refunds_cents']),CashShift::money($t['electronic_refunds_cents']),CashShift::money($t['cash_in_cents']),CashShift::money($t['cash_out_cents']),CashShift::money($t['correction_cents']),$r['expected_cash'],$r['counted_cash'],$r['difference'],$r['status'],$safe($r['close_notes'])]);
             }
             fclose($out); return;
         }

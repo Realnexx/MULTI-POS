@@ -1,0 +1,97 @@
+<?php
+// Runs in the disposable integration database with the QR provider mock.
+$_SESSION['user']=['id'=>$qrActor,'branch_id'=>1];$_SESSION['pos_branch_id']=1;
+reject(function(){PaymentSecurity::assertMerchant('test','pk_test_QrPublic1234',2);},'a branch cannot collect into a merchant account without an explicit binding');
+reject(function(){PaymentSecurity::assertMerchant('live','pk_live_QrPublic1234',1);},'merchant branch bindings cannot cross accounts or test/live mode');
+reject(function()use($qrActor){PaymentSecurity::saveMerchantBranches('test','pk_test_QrPublic1234',[2],$qrActor);},'branch cashiers cannot reassign merchant settlement ownership');
+$qrReset();$secured=PosQrPayment::start();$securedRow=PosQrPayment::active($qrActor);
+$held=PaymentSecurity::held($qrProduct,1);
+check($held===10000,'pending QR stock is durably reserved in the database');
+reject(function()use($qrProduct){PaymentSecurity::assertMovable($qrProduct);},'reserved products cannot move to another branch');
+RecipeInventory::query("INSERT INTO users(id,name,email,password,branch_id) VALUES(6103,'Concurrent QR cashier','qr3@invalid.local','not-a-login',1)");RecipeInventory::query('INSERT INTO user_roles(user_id,role_id) VALUES(6103,1)');
+$realActor=$_SESSION['user'];$_SESSION['user']=['id'=>6103,'branch_id'=>1];
+reject(function()use($qrProduct){RecipeInventory::checkout(6103,1,[['product_id'=>$qrProduct,'quantity'=>7]],'0','700','Cash','Dine-in',bin2hex(random_bytes(16)));},'another cashier cannot sell stock reserved by the pending payment');
+$_SESSION['user']=$realActor;
+$savedSession=$_SESSION;$_SESSION=[];
+check(PaymentSecurity::held($qrProduct,1)===$held,'clearing the browser session does not remove stock reservations');$_SESSION=$savedSession;
+reject(function()use($paid){PaymentSecurity::transition($paid['id'],'pending');},'paid payments cannot transition back to pending');
+reject(function()use($retry){PaymentSecurity::transition($retry['id'],'pending');},'cancelled payments cannot become payable again');
+reject(function()use($secured){PaymentSecurity::transition($secured['id'],'paid');},'state transition cannot mark paid without a verified provider reference and sale');
+reject(function()use($secured,$paid){PaymentSecurity::transition($secured['id'],'paid','pay_ForgedReference',$paid['sale_id']);},'even supplied sale and payment IDs cannot bypass the private verified settlement context');
+$event=function($id,$intent,$live=false){return json_encode(['data'=>['id'=>$id,'type'=>'event','attributes'=>['type'=>'payment.paid','livemode'=>$live,'data'=>['id'=>'pay_Webhook','type'=>'payment','attributes'=>['payment_intent_id'=>$intent]]]]]);};
+$sign=function($body,$time=null){$time=$time??time();return 't='.$time.',te='.hash_hmac('sha256',$time.'.'.$body,'whsk_QrSecurity1234');};
+$body=$event('evt_QrSecurity1',$securedRow['intent_id']);
+reject(function()use($body){PayMongo::webhook($body,'t='.time().',te='.str_repeat('0',64));},'forged QR webhook signatures are rejected');
+reject(function()use($body,$sign){PayMongo::webhook($body,$sign($body,time()-600));},'expired QR webhook signatures are rejected');
+check(!RecipeInventory::rows('SELECT event_key FROM payment_webhook_events WHERE payment_id=?','i',[$secured['id']]),'unauthenticated webhooks never enter the durable event queue');
+$wrongMode=$event('evt_QrWrongMode',$securedRow['intent_id'],true);
+reject(function()use($wrongMode,$sign){PayMongo::webhook($wrongMode,$sign($wrongMode));},'signed live webhook cannot confirm a test payment');
+RecipeInventory::query('UPDATE paymongo_config SET webhook_cipher=? WHERE id=1','s',[PayMongo::encrypt('whsk_RotatedQr1234')]);
+$rotationTime=time();$rotationSig='t='.$rotationTime.',te='.hash_hmac('sha256',$rotationTime.'.'.$body,'whsk_RotatedQr1234');
+$qrPaid($securedRow['intent_id']);$_SESSION=[];
+PayMongo::webhook($body,$rotationSig);
+RecipeInventory::query('UPDATE paymongo_config SET webhook_cipher=? WHERE id=1','s',[PayMongo::encrypt('whsk_QrSecurity1234')]);
+PayMongo::webhook($body,$sign($body));PayMongo::webhook($body,$sign($body));
+$webPaid=RecipeInventory::rows('SELECT * FROM pos_qr_payments WHERE id=?','i',[$secured['id']])[0];
+check($webPaid['state']==='paid' && $webPaid['sale_id'] && empty($_SESSION['user']),'signed webhook completes a sale without a browser session and restores the service context');
+check((int)RecipeInventory::rows('SELECT COUNT(*) n FROM payment_webhook_events WHERE payment_id=?','i',[$secured['id']])[0]['n']===1 && (int)RecipeInventory::rows('SELECT COUNT(*) n FROM sales WHERE request_key=?','s',[$securedRow['checkout_key']])[0]['n']===1,'duplicate webhook deliveries create one event and one sale');
+check(PaymentSecurity::held($qrProduct,1)===0,'paid finalization releases the reservation in the same transaction');
+$conflict=json_decode($body,true);$conflict['data']['attributes']['data']['attributes']['unexpected']='changed';$conflict=json_encode($conflict);
+reject(function()use($conflict,$sign){PayMongo::webhook($conflict,$sign($conflict));},'conflicting payloads reusing an event ID are rejected');
+$_SESSION=['user'=>['id'=>$qrActor,'branch_id'=>1],'pos_branch_id'=>1];$qrReset();$background=PosQrPayment::start();$backgroundRow=PosQrPayment::active($qrActor);$qrPaid($backgroundRow['intent_id']);$_SESSION=[];
+$worker=PaymentSecurity::worker();
+check($worker['checked']>=1 && RecipeInventory::rows('SELECT state FROM pos_qr_payments WHERE id=?','i',[$background['id']])[0]['state']==='paid','CLI reconciliation catches a paid transaction when the browser and webhook are unavailable');
+check(Setting::get('payment_reconciliation_heartbeat') && empty($_SESSION['user']),'worker reports a heartbeat without leaving a cashier signed in');
+$_SESSION=['user'=>['id'=>$qrActor,'branch_id'=>1],'pos_branch_id'=>1];$qrReset();$aged=PosQrPayment::start();
+RecipeInventory::query('UPDATE pos_qr_payments SET created_at=DATE_SUB(NOW(),INTERVAL 35 MINUTE),checked_at=NULL WHERE id=?','i',[$aged['id']]);
+PaymentSecurity::worker();
+check(RecipeInventory::rows('SELECT state FROM pos_qr_payments WHERE id=?','i',[$aged['id']])[0]['state']==='cancelled' && PaymentSecurity::held($qrProduct,1)===0,'worker releases old stock reservations only after provider-confirmed cancellation');
+check(!RecipeInventory::rows('SELECT id FROM payment_alerts WHERE payment_id=? AND resolved_at IS NULL','i',[$aged['id']]),'successfully cancelled old payments do not retain a false unresolved alert');
+Setting::set('pos_drawer_integration','1','security');
+$lockedShift=CashShift::open($qrRegister,$qrActor,'100',bin2hex(random_bytes(16)));
+$qrReset();$lockedPayment=PosQrPayment::start();$lockedRow=PosQrPayment::active($qrActor);CashShift::lockDrawer($lockedShift,bin2hex(random_bytes(16)));
+$qrPaid($lockedRow['intent_id']);$_SESSION=[];PaymentSecurity::worker();
+check(RecipeInventory::rows('SELECT state FROM pos_qr_payments WHERE id=?','i',[$lockedPayment['id']])[0]['state']==='paid' && (int)RecipeInventory::rows('SELECT locked FROM cash_shift_locks WHERE shift_id=?','i',[$lockedShift])[0]['locked']===1,'background payment settlement succeeds while preserving the cashier drawer lock');
+$_SESSION=['user'=>['id'=>$qrActor,'branch_id'=>1],'pos_branch_id'=>1];RecipeInventory::query('UPDATE cash_shift_locks SET locked=0 WHERE shift_id=?','i',[$lockedShift]);CashShift::close($lockedShift,'100','',bin2hex(random_bytes(16)));Setting::set('pos_drawer_integration','0','security');
+// Account and IP limits survive session resets; test a dedicated IP bucket.
+$_SERVER['REMOTE_ADDR']='192.0.2.91';
+for($i=0;$i<8;$i++)PaymentSecurity::limit('qr_start',$qrActor);
+$_SESSION=[];
+reject(function()use($qrActor){PaymentSecurity::limit('qr_start',$qrActor);},'payment creation rate limit survives browser refresh or cookie clearing');
+$_SERVER['REMOTE_ADDR']='192.0.2.92';
+reject(function()use($qrActor){PaymentSecurity::limit('qr_start',$qrActor);},'changing IP does not bypass the account limit');
+AuthSecurity::clear_limit('payment:qr_start:account',(string)$qrActor);
+$_SESSION=['user'=>['id'=>$qrActor,'branch_id'=>1],'pos_branch_id'=>1];
+// Refund reconciliation requires a dedicated permission, branch access, password and provider proof.
+reject(function()use($paid){PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund','wrong','Testing refund');},'POS access alone cannot reconcile gateway refunds');
+RecipeInventory::query("INSERT INTO roles(id,name) VALUES(6150,'Payment security reviewer')");
+RecipeInventory::query("INSERT INTO role_permissions(role_id,permission_id) SELECT 6150,id FROM permissions WHERE name IN ('view_payment_security','reconcile_payments','reconcile_payment_refunds')");
+RecipeInventory::query('INSERT INTO user_roles(user_id,role_id) VALUES(6101,6150),(6102,6150)');
+$qrPassword='Valid security test password 123!';RecipeInventory::query('UPDATE users SET password=? WHERE id=?','si',[password_hash($qrPassword,PASSWORD_DEFAULT),$qrActor]);
+$_SESSION['user']=['id'=>6102,'branch_id'=>2];
+reject(function()use($paid){PaymentSecurity::authorize($paid['id'],'reconcile_payments');},'payment reviewers cannot access another branch payment');
+$_SESSION['user']=['id'=>$qrActor,'branch_id'=>1];
+reject(function()use($paid){PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund','wrong','Testing refund');},'correct permission cannot bypass refund password reauthentication');
+$qrRefund=['id'=>'ref_QrRefund','attributes'=>['payment_id'=>RecipeInventory::rows('SELECT payment_id FROM pos_qr_payments WHERE id=?','i',[$paid['id']])[0]['payment_id'],'amount'=>10000,'currency'=>'PHP','livemode'=>false,'status'=>'pending']];
+reject(function()use($paid,$qrPassword){PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund',$qrPassword,'Testing refund');},'pending provider refund cannot mark a local sale refunded');
+$qrRefund['attributes']['status']='succeeded';$qrRefund['attributes']['amount']=9900;
+reject(function()use($paid,$qrPassword){PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund',$qrPassword,'Testing refund');},'partial or mismatched refund cannot be recorded as a full refund');
+$qrRefund['attributes']['amount']=10000;$balance=RecipeInventory::balance($qrProduct,1);
+PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund',$qrPassword,'Customer refund confirmed');
+// Reset only the test throttle to verify replay behavior without waiting a minute.
+AuthSecurity::clear_limit('payment:refund:account',(string)$qrActor);
+PaymentSecurity::reconcileRefund($paid['id'],'ref_QrRefund',$qrPassword,'Customer refund confirmed');
+check(RecipeInventory::rows('SELECT state FROM pos_qr_payments WHERE id=?','i',[$paid['id']])[0]['state']==='refunded' && RecipeInventory::rows('SELECT status FROM sales WHERE id=?','i',[$paid['sale_id']])[0]['status']==='Refunded','only a matching provider-confirmed full refund updates local sale status');
+check(RecipeInventory::balance($qrProduct,1)===$balance && (int)RecipeInventory::rows('SELECT COUNT(*) n FROM payment_refund_checks WHERE payment_id=?','i',[$paid['id']])[0]['n']===1,'refund reconciliation is idempotent and does not automatically return prepared stock');
+check((int)RecipeInventory::rows('SELECT COUNT(*) n FROM payment_audit WHERE payment_id=?','i',[$paid['id']])[0]['n']>3 && strpos(json_encode(RecipeInventory::rows('SELECT details FROM payment_audit')),$qrPassword)===false,'payment audit records lifecycle and security actions without logging passwords');
+check((bool)RecipeInventory::rows('SELECT id FROM payment_alerts WHERE payment_id=? AND kind=?','is',[$secured['id'],'conflicting_webhook']),'suspicious provider events produce a persistent administrator alert');
+unset($_SERVER['REMOTE_ADDR']);
+
+foreach([6101,6102] as $renderActor){
+    $pipes=[];$proc=proc_open([PHP_BINARY,$root.'/tools/tests/burger-integration.php','--endpoint',$workspace,'render_payment_security',base64_encode(json_encode(['_actor'=>$renderActor]))],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+    fclose($pipes[0]);$html=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);proc_close($proc);
+    file_put_contents($root.'/scratch/payment-security-render-'.$renderActor.'.html',$html.$errors);
+    check(strpos($html,'Payment Security')!==false && !preg_match('/Warning:|Notice:|Fatal error|Parse error/',$html.$errors),'payment security page renders without PHP errors for authorized branch reviewer '.$renderActor);
+    check(strpos($html,'sk_test_QrSecret')===false && strpos($html,'whsk_QrSecurity')===false,'payment security page never renders credentials');
+    if($renderActor===6102)check(strpos($html,'pi_Qr')===false && strpos($html,'No payments are available')!==false,'branch-scoped payment page does not expose another branch transactions');
+}

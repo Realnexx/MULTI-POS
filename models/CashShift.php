@@ -15,15 +15,15 @@ class CashShift
         foreach ((array)$permissions as $p) if (User::has_permission($user,$p)) $allowed=true;
         $ctx=User::access_context($user);
         if (!$allowed || !$ctx['staff']) throw new DomainException('You do not have permission for this shift operation.');
-        if (!$ctx['global'] && (!$ctx['branch_id'] || ($branch!==null && (int)$branch!==$ctx['branch_id']))) throw new DomainException('You can only manage shifts in your assigned branch.');
+        if (!$ctx['global'] && (!$ctx['branch_id'] || ($branch!==null && !User::can_access_branch($user,$branch)))) throw new DomainException('You can only manage shifts in your assigned branch.');
         if (!self::ready()) throw new DomainException('Cash shift setup is pending.');
         return $user;
     }
     public static function scope($branch=null) {
         $ctx=User::access_context($_SESSION['user']['id'] ?? 0);
         if (!$ctx['global']) {
-            if (!$ctx['branch_id'] || ($branch!==null && $branch!=='' && (int)$branch!==$ctx['branch_id'])) throw new DomainException('Choose your assigned branch.');
-            return $ctx['branch_id'];
+            if (!$ctx['branch_id'] || ($branch!==null && $branch!=='' && !User::can_access_branch((int)$_SESSION['user']['id'],$branch))) throw new DomainException('Choose your assigned branch.');
+            return $branch!==null && $branch!=='' ? (int)$branch : $ctx['branch_id'];
         }
         if ($branch===null || $branch==='') return null;
         return self::activeBranch($branch);
@@ -119,6 +119,12 @@ class CashShift
     }
     /** Called inside checkout/refund's inventory transaction, before product locks. */
     public static function context($cashier,$branch,$force=false) {
+        if(class_exists('SplitPayment',false) && ($plan=SplitPayment::context()) && (int)$plan['actor_id']===(int)$cashier && (int)$plan['branch_id']===(int)$branch){$id=$plan['shift_id'];if(!$id)return null;$shift=RecipeInventory::rows("SELECT * FROM cash_shifts WHERE id=? AND status='open' FOR UPDATE",'i',[$id])[0]??null;if(!$shift)throw new DomainException('Original payment shift is unavailable.');return $shift;}
+        if(class_exists('PosQrPayment',false) && PosQrPayment::settling($cashier,$branch)){
+            $id=PosQrPayment::settlementShiftId();if(!$id)return null;
+            $shift=RecipeInventory::rows("SELECT * FROM cash_shifts WHERE id=? AND cashier_id=? AND branch_id=? AND status='open' FOR UPDATE",'iii',[$id,$cashier,$branch])[0]??null;
+            if(!$shift)throw new DomainException('Original payment shift is unavailable.');return $shift;
+        }
         if (!self::ready()) return null;
         if ((int)($_SESSION['user']['id'] ?? 0)!==(int)$cashier) throw new DomainException('Cashier session does not match this payment.');
         self::lockCashier($cashier);
@@ -130,10 +136,13 @@ class CashShift
         return $s?$s[0]:null;
     }
     public static function sale($shift,$sale,$payment,$amount,$actor) {
+        if(class_exists('SplitPayment',false)&&SplitPayment::recordSale($shift,$sale))return;
         if (!$shift) return;
         RecipeInventory::query('INSERT INTO cash_drawer_entries(shift_id,kind,amount,payment_method,sale_id,actor_id,reason) VALUES(?,?,?,?,?,?,?)','isssiis',[$shift['id'],$payment==='Cash'?'cash_sale':'electronic_sale',$amount,$payment,$sale,$actor,'Completed sale #'.$sale]);
     }
     public static function refund($sale,$actor) {
+        require_once __DIR__.'/SplitPayment.php';
+        if(SplitPayment::refund($sale))return;
         if (!self::ready() || $sale['status']!=='Completed') return;
         if (RecipeInventory::rows("SELECT id FROM cash_drawer_entries WHERE sale_id=? AND kind IN ('cash_refund','electronic_refund')",'i',[$sale['id']])) return;
         $tracked=RecipeInventory::rows("SELECT id FROM cash_drawer_entries WHERE sale_id=? AND kind IN ('cash_sale','electronic_sale')",'i',[$sale['id']]);
@@ -153,15 +162,15 @@ class CashShift
         if ((int)$s['cashier_id']!==$user && !User::has_permission($user,'manage_cash_shifts')) throw new DomainException('You can only operate your own drawer.'); return $user;
     }
     public static function totals($s) {
-        $r=['opening_cents'=>self::cents($s['opening_float']),'cash_sales_cents'=>0,'electronic_sales_cents'=>0,'cash_refunds_cents'=>0,'electronic_refunds_cents'=>0,'cash_in_cents'=>0,'cash_out_cents'=>0,'correction_cents'=>0,'payments'=>[]];
+        $r=['opening_cents'=>self::cents($s['opening_float']),'cash_sales_cents'=>0,'electronic_sales_cents'=>0,'cash_refunds_cents'=>0,'electronic_refunds_cents'=>0,'cash_in_cents'=>0,'cash_out_cents'=>0,'correction_cents'=>0,'credit_repayments_qr_cents'=>0,'credit_repayments_cash_cents'=>0,'payments'=>[]];
         // Current reads prevent a waiting cash-out/refund from using an older balance.
         foreach (RecipeInventory::rows('SELECT kind,payment_method,amount FROM cash_drawer_entries WHERE shift_id=? ORDER BY id FOR UPDATE','i',[$s['id']]) as $e) {
             $v=self::cents($e['amount'],true);
-            $k=['cash_sale'=>'cash_sales_cents','electronic_sale'=>'electronic_sales_cents','cash_refund'=>'cash_refunds_cents','electronic_refund'=>'electronic_refunds_cents','cash_in'=>'cash_in_cents','cash_out'=>'cash_out_cents','correction'=>'correction_cents'][$e['kind']];
+            $k=['cash_sale'=>'cash_sales_cents','electronic_sale'=>'electronic_sales_cents','cash_refund'=>'cash_refunds_cents','electronic_refund'=>'electronic_refunds_cents','cash_in'=>'cash_in_cents','cash_out'=>'cash_out_cents','correction'=>'correction_cents','credit_repayment_qr'=>'credit_repayments_qr_cents','credit_repayment_cash'=>'credit_repayments_cash_cents'][$e['kind']];
             $r[$k]+=$v;
             if (in_array($e['kind'],['cash_sale','electronic_sale','cash_refund','electronic_refund'],true)) $r['payments'][$e['payment_method']]=($r['payments'][$e['payment_method']] ?? 0)+$v;
         }
-        $r['expected_cents']=$r['opening_cents']+$r['cash_sales_cents']+$r['cash_refunds_cents']+$r['cash_in_cents']+$r['cash_out_cents']+$r['correction_cents']; return $r;
+        $r['expected_cents']=$r['opening_cents']+$r['cash_sales_cents']+$r['cash_refunds_cents']+$r['cash_in_cents']+$r['credit_repayments_cash_cents']+$r['cash_out_cents']+$r['correction_cents']; return $r;
     }
     public static function move($id,$kind,$direction,$amount,$reason,$key) {
         $initial=self::locked($id); $reason=self::text($reason); $amount=self::cents($amount);
@@ -184,6 +193,8 @@ class CashShift
             self::lockCashier($initial['cashier_id']); $s=RecipeInventory::rows('SELECT * FROM cash_shifts WHERE id=? FOR UPDATE','i',[$id])[0]; $user=self::owned($s,'close_cash_shift');
             $op=RecipeInventory::operation('cash_shift_close',$key,[$id,$counted,$notes],$user,(int)$s['branch_id']); if ($op['result_id']!==null) return;
             if ($s['status']!=='open') throw new DomainException('This shift is already closed.');
+            require_once __DIR__.'/PosQrPayment.php';
+            if(PosQrPayment::active($s['cashier_id'])||SplitPayment::active($s['cashier_id']))throw new DomainException('Complete or cancel the pending QR Ph payment before closing this shift.');
             if ((int)$s['cashier_id']===$user) self::assertUnlocked($s);
             $t=self::totals($s); $difference=$counted-$t['expected_cents'];
             if ($difference!==0 && $notes==='') throw new DomainException('Explain the cash overage or shortage before closing.');

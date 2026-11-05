@@ -64,7 +64,8 @@ class PermissionSeeder {
   $conn->begin_transaction();
   try {
    foreach($catalog as $name=>$info) {
-    if(in_array($info[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions'],true))continue;
+    if($name==='use_split_payments')continue;
+    if(in_array($info[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit'],true))continue;
     $stmt=$conn->prepare('SELECT id FROM permissions WHERE name=?');$stmt->bind_param('s',$name);$stmt->execute();$found=$stmt->get_result()->fetch_assoc();$stmt->close();
     if(!$found) { $stmt=$conn->prepare('INSERT INTO permissions(name,description,module) VALUES (?,?,?)');$stmt->bind_param('sss',$name,$info[0],$info[1]);$stmt->execute();$stmt->close(); }
    }
@@ -79,7 +80,7 @@ class PermissionSeeder {
    }
    foreach($roles as $role) {
     $rid=(int)$role['id'];$name=strtolower(trim($role['name']));$wanted=[];
-    if($name==='admin') $wanted=array_keys(array_filter($catalog,static function($entry){return !in_array($entry[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions'],true);}));
+    if($name==='admin') $wanted=array_keys(array_filter($catalog,static function($entry){return !in_array($entry[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit'],true);}));
     elseif($name==='cashier') $wanted=['access_pos','view_dashboard'];
     elseif($name==='manager') {
      $has=$conn->query('SELECT COUNT(*) n FROM role_permissions WHERE role_id='.$rid)->fetch_assoc()['n'];
@@ -87,7 +88,7 @@ class PermissionSeeder {
      if(!$has) $wanted=['view_dashboard','view_product','add_product','edit_product','manage_inventory','access_pos','view_reports','manage_expenses','refund_sales'];
     }
     if(!in_array(preg_replace('/[ _-]/','',$name),['customer','guest'],true)) $wanted[]='view_dashboard';
-    foreach($wanted as $permission) { $pid=(int)$ids[$permission];$grant->bind_param('ii',$rid,$pid);$grant->execute(); }
+    foreach($wanted as $permission) { if($permission==='use_split_payments')continue; $pid=(int)$ids[$permission];$grant->bind_param('ii',$rid,$pid);$grant->execute(); }
    }
    // Preserve website administrators that were assigned the older CMS name.
    if(isset($ids['manage_cms'])) {

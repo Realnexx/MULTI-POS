@@ -17,15 +17,15 @@ class Purchasing
         foreach ((array)$permissions as $p) if (User::has_permission($id,$p)) $ok=true;
         if (!$ok) throw new DomainException('You do not have permission for this purchasing action.');
         $ctx=User::access_context($id);
-        if (!$ctx['global'] && (!$ctx['branch_id'] || ($branch!==null && (int)$branch!==$ctx['branch_id']))) throw new DomainException('This purchasing record belongs to another branch.');
+        if (!$ctx['global'] && (!$ctx['branch_id'] || ($branch!==null && !User::can_access_branch($id,$branch)))) throw new DomainException('This purchasing record belongs to another branch.');
         if (!self::ready()) throw new DomainException('Purchasing setup is pending.');
         return $id;
     }
     public static function scope($branch=null) {
         $ctx=User::access_context($_SESSION['user']['id'] ?? 0);
         if (!$ctx['global']) {
-            if (!$ctx['branch_id'] || ($branch!==null && $branch!=='' && (int)$branch!==$ctx['branch_id'])) throw new DomainException('Choose your assigned branch.');
-            return $ctx['branch_id'];
+            if (!$ctx['branch_id'] || ($branch!==null && $branch!=='' && !User::can_access_branch((int)$_SESSION['user']['id'],$branch))) throw new DomainException('Choose your assigned branch.');
+            return $branch!==null && $branch!=='' ? (int)$branch : $ctx['branch_id'];
         }
         return $branch!==null && $branch!=='' ? self::activeBranch($branch) : null;
     }

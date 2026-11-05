@@ -16,10 +16,16 @@ class InventoryController
         $transferReady=StockTransfer::ready();
         $transfers=$transferReady ? StockTransfer::listing() : [];
         $selectedTransfer=null;
-        if($transferReady && !empty($_GET['id'])) {
-            try {$selectedTransfer=StockTransfer::detail((int)$_GET['id']);} catch(DomainException $error) {access_denied($error->getMessage());}
+        if(isset($_GET['ref'])){
+            $ref=is_string($_GET['ref'])?$_GET['ref']:'';$entry=$_SESSION['transfer_page_refs'][$ref]??null;
+            if(!$entry || $entry['actor']!==(int)$_SESSION['user']['id']){access_denied('This transfer link has expired. Reopen it from Stock Transfers.',404);return;}
+            $_GET['id']=$entry['id'];
         }
-        $transferBranches=Branch::get_all_active();
+
+        if($transferReady && !empty($_GET['id'])) {
+            try {$selectedTransfer=StockTransfer::detail((int)$_GET['id']);if(!isset($_GET['ref'])){redirect(StockTransfer::pageLink($selectedTransfer['id']));return;}} catch(DomainException $error) {access_denied($error->getMessage());}
+        }
+        $transferBranches=Branch::for_current_user();
         $sourceBranches=Branch::for_current_user();
         $transferProducts=User::has_permission($_SESSION['user']['id'],'transfer_products') ? RecipeInventory::rows("SELECT id,name,branch_id,product_type,unit_type,is_ingredient FROM products WHERE status='active' AND track_stock=1 AND inventory_type NOT IN ('non-stock','unlimited') AND product_type NOT IN ('variant','service') AND (product_type<>'recipe' OR recipe_mode='prepared_batch') ORDER BY name,id") : [];
         if($transferProducts) {
@@ -424,6 +430,7 @@ class InventoryController
                     $rawBranch=$_POST['product_branch_id'];
                     if(!is_string($rawBranch)||($rawBranch!==''&&(!ctype_digit($rawBranch)||(int)$rawBranch<1)))throw new DomainException('Choose a valid product branch.');
                     $branch_id=$rawBranch===''?null:(int)$rawBranch;
+                    if($branch_id===null && !User::is_superadmin($_SESSION['user']['id'])) throw new DomainException('Only Superadmin can assign shared products to all branches.');
                     if($branch_id!==null){RecipeInventory::branch($branch_id);if(!RecipeInventory::rows("SELECT id FROM branches WHERE id=? AND status='Active'",'i',[$branch_id]))throw new DomainException('Choose an active branch.');}
                 }
 
@@ -433,6 +440,7 @@ class InventoryController
                 }
                 RecipeInventory::atomic(function () use ($id,$category_id,$name,$sku,$barcode,$description,$price,$cost_price,$stock,$low_stock_threshold,$image_url,$status,$is_featured,$is_best_seller,$max_stock_threshold,$branch_id,$product_type,$track_stock,$is_sellable,$is_ingredient,$inventory_type,$json_attributes,$unit_type,$is_discountable) {
                 $old = RecipeInventory::product($id);
+                if($old['branch_id']===null && !User::is_superadmin($_SESSION['user']['id'])) throw new DomainException('Only Superadmin can edit a shared product.');
                 RecipeInventory::branch($old['branch_id']);
                 RecipeInventory::lockProducts(array_merge([$id],array_column($_POST['recipe'] ?? [],'ingredient_id'),array_filter(array_column($_POST['modifiers'] ?? [],'ingredient_product_id'))));
                 if(($old['branch_id']===null?null:(int)$old['branch_id'])!==$branch_id && !User::can_change_product_branch($_SESSION['user']['id']))throw new DomainException('Only Admin and Superadmin can change a product branch.');
@@ -517,6 +525,7 @@ class InventoryController
         require_permission('edit_product');
         enforce_csrf();
 
+        if ($_SERVER['REQUEST_METHOD']==='POST' && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can modify shared categories.');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $action = $_POST['action'] ?? '';
 

@@ -1,6 +1,18 @@
 <?php
 // Canonical permission names used by page routes, action endpoints and the seeder.
 return [
+ 'use_split_payments'=>['Accept Split Cash QR Ph and Credit Payments','POS'],
+ 'view_customer_credit'=>['View Customer Credit Accounts and Statements','Customer Credit'],
+ 'create_credit_customers'=>['Create and Link Customer Credit Profiles','Customer Credit'],
+ 'charge_customer_credit'=>['Charge Sales to Approved Customer Credit','Customer Credit'],
+ 'record_credit_repayments'=>['Record Cash and Verified QR Ph Credit Repayments','Customer Credit'],
+ 'manage_credit_limits'=>['Approve Credit Limits and Freeze Accounts','Customer Credit'],
+ 'manage_credit_policy'=>['Manage Credit Limit Growth Policies','Customer Credit'],
+ 'export_customer_credit'=>['Export Customer Credit Statements','Customer Credit'],
+ 'reverse_customer_credit'=>['Reverse Credit Charges on Refunded Sales','Customer Credit'],
+ 'view_payment_security'=>['View Payment Security, Alerts and Audit History in Accessible Branches','Payments'],
+ 'reconcile_payments'=>['Verify and Reconcile Payments in Accessible Branches','Payments'],
+ 'reconcile_payment_refunds'=>['Reconcile Provider-Confirmed Full Refunds with Password Reauthentication','Payments'],
  'view_recipes'=>['View Recipe Library and Ingredient Previews','Inventory'],
  'create_recipes'=>['Create Recipe Definitions','Inventory'],
  'edit_recipes'=>['Edit Recipe Details and Ingredients','Inventory'],

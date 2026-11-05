@@ -375,13 +375,13 @@ endif;
                     <p class="text-xs text-on-surface-variant opacity-60 mb-0">Try adjusting your search or category filter.</p>
                 </div>
             <?php else: ?>
-                <?php foreach ($products as $prod): ?><?php $packageContents=[];if($prod['product_type']==='combo'){require_once __DIR__.'/../../models/ProductBundle.php';$packageContents=ProductBundle::items($prod['id']);} ?>
+                <?php foreach ($products as $prod): ?><?php $stockUntracked=!in_array($prod['product_type'],['recipe','combo'],true)&&(!$prod['track_stock']||in_array($prod['inventory_type'],['non-stock','unlimited'],true));$packageContents=[];if($prod['product_type']==='combo'){require_once __DIR__.'/../../models/ProductBundle.php';$packageContents=ProductBundle::items($prod['id']);} ?>
                     <div class="product-card group bg-surface-container-lowest rounded-2xl border border-outline-variant/20 cursor-pointer hover:border-primary/50 hover:shadow-[0_8px_25px_-5px_rgba(182,14,61,0.12)] transition-all duration-300 <?= $prod['stock'] <= 0 ? 'opacity-50' : '' ?>"
                          id="product-card-<?= $prod['id'] ?>"
                          data-product-id="<?= $prod['id'] ?>" data-product-type="<?= htmlspecialchars($prod['product_type'],ENT_QUOTES) ?>"
                          data-product-name="<?= htmlspecialchars($prod['name'], ENT_QUOTES) ?>"
                          data-product-price="<?= $prod['price'] ?>"
-                         data-product-stock="<?= $prod['stock'] ?>"
+                         data-product-stock="<?= $prod['stock'] ?>" data-stock-untracked="<?= $stockUntracked?'1':'0' ?>"
                          data-product-threshold="<?= $prod['low_stock_threshold'] ?>">
                         <div class="rounded-t-2xl overflow-hidden">
                             <div class="pos-product-image aspect-[3/4] bg-surface-container relative">
@@ -394,7 +394,11 @@ endif;
                                 
                                 <?php if($prod['product_type']==='combo'): ?><span class="pos-bundle-badge">Package</span><?php endif; ?>
                                 <div class="stock-badge-wrapper absolute top-2 right-2">
-                                    <?php if ($prod['stock'] <= 0): ?>
+                                    <?php if ($stockUntracked): ?>
+                                        <span class="bg-emerald-500/90 backdrop-blur-md text-white text-[10px] px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider shadow-sm flex items-center gap-1" title="Inventory tracking is disabled for this product">
+                                            <span class="material-symbols-outlined text-[12px] font-bold">info</span> Stock not tracked
+                                        </span>
+                                    <?php elseif ($prod['stock'] <= 0): ?>
                                         <span class="bg-error/90 backdrop-blur-md text-on-error text-[10px] px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
                                             <span class="material-symbols-outlined text-[12px] font-bold">block</span> Sold Out
                                         </span>
@@ -552,12 +556,28 @@ endif;
             <!-- Payment Method Selection Segmented Group -->
             <div class="space-y-2">
                 <label class="font-bold text-[10px] text-on-surface-variant uppercase tracking-wider block">Payment Channel</label>
-                <?php require_once __DIR__.'/../../models/CheckoutPolicy.php';$manualMethods=CheckoutPolicy::posMethods(); ?>
-                <div class="pos-payment-options" role="group" aria-label="Payment channel"><?php foreach($manualMethods as $method): $paymentIcon=$method==='Cash'?'payments':(stripos($method,'card')!==false?'credit_card':(stripos($method,'QR')!==false?'qr_code_2':'account_balance_wallet')); ?><button type="button" class="pos-payment-option <?= $method===$manualMethods[0]?'is-selected':'' ?>" data-payment-method="<?= htmlspecialchars($method,ENT_QUOTES) ?>" aria-pressed="<?= $method===$manualMethods[0]?'true':'false' ?>" onclick="setPaymentMethod(this.dataset.paymentMethod)"><span class="material-symbols-outlined" aria-hidden="true"><?= $paymentIcon ?></span><span><?= htmlspecialchars($method) ?></span><span class="material-symbols-outlined pos-payment-check" aria-hidden="true">check_circle</span></button><?php endforeach; ?></div><p class="pos-payment-guidance">For electronic payments, confirm receipt on your payment device or account before completing this sale.</p>
+                <?php require_once __DIR__.'/../../models/CheckoutPolicy.php';$manualMethods=CheckoutPolicy::posMethods();if(User::has_permission($_SESSION['user']['id'],'use_split_payments')){$manualMethods[]='Split';if(User::has_permission($_SESSION['user']['id'],'charge_customer_credit'))$manualMethods[]='Credit';} ?>
+                <div class="pos-payment-options" role="group" aria-label="Payment channel"><?php foreach($manualMethods as $method): $paymentIcon=$method==='Cash'?'payments':(stripos($method,'card')!==false?'credit_card':(stripos($method,'QR')!==false?'qr_code_2':'account_balance_wallet')); ?><button type="button" class="pos-payment-option <?= $method===$manualMethods[0]?'is-selected':'' ?>" data-payment-method="<?= htmlspecialchars($method,ENT_QUOTES) ?>" aria-pressed="<?= $method===$manualMethods[0]?'true':'false' ?>" onclick="setPaymentMethod(this.dataset.paymentMethod)"><span class="material-symbols-outlined" aria-hidden="true"><?= $paymentIcon ?></span><span><?= htmlspecialchars($method==='Split'?'Split payment':($method==='Credit'?'Credit / Utang':$method)) ?></span><span class="material-symbols-outlined pos-payment-check" aria-hidden="true">check_circle</span></button><?php endforeach; ?></div><p class="pos-payment-guidance">QR Ph is confirmed automatically by PayMongo. For other electronic methods, verify receipt before completing the sale.</p>
                 <input type="hidden" id="paymentMethod" value="<?= htmlspecialchars($manualMethods[0],ENT_QUOTES) ?>">
                 <script>window.manualPaymentMethods=<?= json_encode($manualMethods,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP) ?>;</script>
             </div>
 
+            <section id="posQrPanel" class="pos-qr-panel" hidden aria-label="PayMongo QR Ph payment">
+                <header class="pos-qr-heading"><span class="pos-qr-icon material-symbols-outlined" aria-hidden="true">qr_code_2</span><div><strong>QR Ph payment</strong><span>Verified through PayMongo</span></div><span id="posQrTestBadge" class="pos-qr-test" hidden>Test mode</span></header>
+                <p id="posQrStatus" class="pos-qr-status" role="status" aria-live="polite">Generate a QR code for this order. Payment is confirmed automatically.</p>
+                <div class="pos-qr-code-area"><img id="posQrPreview" alt="Customer payment QR code" hidden></div>
+                <div class="qr-actions"><button type="button" id="posQrDisplay" class="pos-qr-display-btn"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span><span>Customer display</span></button><button type="button" id="posQrCheck" class="pos-qr-check-btn" hidden><span class="material-symbols-outlined" aria-hidden="true">sync</span><span>Check status</span></button><button type="button" id="posQrCancel" class="pos-qr-cancel-btn" hidden><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel payment</span></button></div>
+                <div class="pos-qr-tip"><span class="material-symbols-outlined" aria-hidden="true">desktop_windows</span><p>Move the customer display to your spare monitor and select <strong>Full screen</strong>. Keep this POS open while the customer pays.</p></div>
+            </section>
+            <section id="posSplitPanel" class="pos-qr-panel" hidden aria-label="Split cash QR Ph and credit">
+                <strong>Split payment / Credit</strong><p id="posSplitStatus" role="status" aria-live="polite">Allocate the exact order total across Cash, QR Ph and approved credit. For credit-only, assign the full total to Credit. Cash allocations are net of any change you return.</p>
+                <p id="posSplitTestNotice" class="qr-test" hidden>Test mode: use PayMongo simulation. Do not scan and pay with a banking app.</p><div id="posSplitFields"><div class="pos-split-grid"><label>Cash (PHP)<input id="posSplitCash" type="number" min="0" step="0.01" value="0"></label><label>QR Ph (PHP)<input id="posSplitQr" type="number" min="0" step="0.01" value="0"></label><label>Credit / Utang (PHP)<input id="posSplitCredit" type="number" min="0" step="0.01" value="0"></label></div>
+                <label class="pos-split-label">Credit customer<input id="posSplitSearch" placeholder="Search name, phone or email" autocomplete="off"><select id="posSplitCustomer"><option value="">Select a customer when using credit</option></select></label>
+                <details class="pos-split-new"><summary>Create or match a customer profile</summary><input id="posSplitNewName" placeholder="Customer name" maxlength="150"><input id="posSplitNewEmail" placeholder="Email" type="email"><input id="posSplitNewPhone" placeholder="Phone"><button type="button" id="posSplitCreateCustomer">Create / match profile</button><p>New credit profiles need an approved limit. Existing customer accounts are linked by matching email.</p></details>
+                <label class="pos-split-confirm"><input id="posSplitCashReceived" type="checkbox"> I have received the allocated cash amount.</label></div>
+                <p id="posSplitBreakdown" class="pos-split-breakdown"></p><img id="posSplitQrImage" alt="QR code for the QR payment portion" hidden>
+                <div id="posSplitActions" class="qr-actions" hidden><button type="button" id="posSplitCashConfirm">Confirm cash received</button><button type="button" id="posSplitQrOpen">Customer QR display</button><button type="button" id="posSplitCheck">Check payment status</button><button type="button" id="posSplitCancel" class="pos-qr-cancel-btn">Cancel plan</button><button type="button" id="posSplitReturn" hidden>Confirm cash returned</button></div>
+            </section>
             <!-- Amount Tendered Field -->
             <div class="space-y-1.5" id="tenderedSection">
                 <label class="font-bold text-[10px] text-on-surface-variant uppercase tracking-wider block">Tendered</label>
@@ -798,6 +818,9 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 
 <?php
+echo '<link rel="stylesheet" href="'.url('assets/css/pos-qrph.css').'?v='.filemtime(__DIR__.'/../../assets/css/pos-qrph.css').'">';
+echo '<script defer src="'.url('assets/js/pos-qrph.js').'?v='.filemtime(__DIR__.'/../../assets/js/pos-qrph.js').'"></script>';
+echo '<script defer src="'.url('assets/js/pos-split.js').'?v='.filemtime(__DIR__.'/../../assets/js/pos-split.js').'"></script>';
 echo '<script defer src="'.url('assets/js/pos-promotions.js').'?v='.filemtime(__DIR__.'/../../assets/js/pos-promotions.js').'"></script>';
 $content = ob_get_clean();
 require __DIR__ . '/../layouts/pos_layout.php';

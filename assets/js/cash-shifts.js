@@ -66,3 +66,15 @@ document.addEventListener('DOMContentLoaded', () => {
  action.addEventListener('change', sync);
  sync();
 });
+
+;(() => {
+    const page=document.querySelector('.shift-page');if(!page)return;
+    const labelRows=()=>page.querySelectorAll('table.shift-table').forEach(table=>{
+        const headers=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+        table.querySelectorAll('tbody tr').forEach(row=>[...row.cells].forEach((cell,index)=>{
+            const label=cell.colSpan>1?'':headers[index]||'';
+            if(cell.getAttribute('data-label')!==label)cell.setAttribute('data-label',label);
+        }));
+    });
+    labelRows();new MutationObserver(labelRows).observe(page,{childList:true,subtree:true});
+})();

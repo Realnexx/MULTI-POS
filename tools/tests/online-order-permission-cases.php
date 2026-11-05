@@ -44,5 +44,12 @@ $ooHtml=endpoint('shift_render',[],false);check(strpos($ooHtml,'?route=admin/onl
 $ooOther=bin2hex(random_bytes(32));$ooOtherTracking='OTHER-'.substr($ooOther,0,12);RecipeInventory::query("INSERT INTO online_orders(tracking_number,checkout_key,request_hash,user_id,branch_id,customer_name,email,phone,total,status,payment_status) VALUES(?,?,?,1,2,'Other branch','other@invalid.local','123456789','25','pending','unpaid')",'sss',[$ooOtherTracking,$ooOther,hash('sha256',$ooOther)]);$ooOtherId=(int)$conn->insert_id;
 check(OnlineOrder::detail($ooOtherTracking,1,true)===null,'staff cannot inspect another branch online order');reject(fn()=>OnlineOrder::update_status($ooOtherId,'preparing',1),'staff cannot update another branch online order');reject(fn()=>OnlineOrder::update_status($ooOtherId,'preparing',2),'model rejects an actor different from the signed-in user');
 $ooCsrf=endpoint('online_orders_post',['order_id'=>$ooOtherId,'status'=>'preparing','csrf_token'=>'invalid']);check(!$ooCsrf['success'],'online order page rejects invalid CSRF tokens');
+$conn->query("UPDATE roles SET name='Transfer Owner Fixture' WHERE id=5000");
+$conn->query("UPDATE roles SET name='Admin' WHERE id=2");
 $ooAdminRole=(int)RecipeInventory::rows('SELECT role_id FROM user_roles WHERE user_id=2 LIMIT 1')[0]['role_id'];RecipeInventory::query('DELETE FROM role_permissions WHERE role_id=? AND permission_id=?','ii',[$ooAdminRole,$ooIds['prepare_online_orders']]);$ooRevoke('prepare_online_orders');
 PermissionSeeder::run($conn);check(!User::has_permission(1,'prepare_online_orders')&&!User::has_permission(2,'prepare_online_orders'),'full permission seeder also preserves revoked Manager and Admin online actions');
+
+$conn->query("UPDATE roles SET name='Seeder Superadmin Fixture' WHERE name='Superadmin' AND id<>2");
+$conn->query("UPDATE roles SET name='Superadmin' WHERE id=2");
+
+$conn->query("UPDATE roles SET name='Admin' WHERE id=5000");

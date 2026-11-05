@@ -20,6 +20,8 @@ $sections = [[
         ['Opening float',$money($t['opening_cents'])],
         ['Cash sales',$money($t['cash_sales_cents'])],
         ['Cash-in',$money($t['cash_in_cents'])],
+        ['Customer credit repayments (Cash)',$money($t['credit_repayments_cash_cents']??0)],
+        ['Customer credit repayments (QR Ph)',$money($t['credit_repayments_qr_cents']??0)],
         ['Cash-out',$money($t['cash_out_cents'])],
         ['Cash refunds',$money($t['cash_refunds_cents'])],
         ['Authorized corrections',$money($t['correction_cents'])],

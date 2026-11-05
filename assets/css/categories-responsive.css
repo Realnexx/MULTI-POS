@@ -57,3 +57,16 @@
   #categoryItemsModal td:first-child::before { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { .aurora-modal.fade .modal-dialog { transition:none; } }
+
+.categories-mobile-back{display:none}
+@media screen and (max-width:1199px){
+ #main-wrapper.history-mobile-focus .app-header,#main-wrapper.history-mobile-focus .admin-bottom-nav{display:none!important}
+ #main-wrapper.history-mobile-focus .body-wrapper{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+ #main-wrapper.history-mobile-focus[data-layout=vertical][data-header-position=fixed] .body-wrapper .body-wrapper-inner>.container-fluid{padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+ #main-wrapper.history-mobile-focus .admin-more-page{inset:0!important}
+ .categories-mobile-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;margin-bottom:12px;border:1px solid #d9e6ee;background:#fff;border-radius:10px;color:#38758e;font-size:12px;font-weight:650}
+ .categories-mobile-back:focus-visible{outline:3px solid #7fc7d6;outline-offset:3px}
+ .cat-page-header{gap:12px!important;margin-bottom:16px}.cat-page-title{font-size:24px}.cat-page-subtitle{font-size:12px;line-height:1.6}.cat-page-header .btn{min-height:44px;font-size:12px;padding:10px 13px}.categories-page>.row{--bs-gutter-x:12px;--bs-gutter-y:12px;margin-bottom:16px!important}
+ #categoriesTable{display:block;width:100%;min-width:0}#categoriesTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#categoriesTable tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#categoriesTable tbody tr{display:block;padding:14px;border:1px solid #dfe9f0;border-radius:13px;background:#fff;min-width:0}#categoriesTable tbody td:not(.d-none){display:block;border:0;padding:7px 0;text-align:left!important;overflow-wrap:anywhere}#categoriesTable tbody td[data-label]:not(.d-none):before{content:attr(data-label);display:block;font-size:10px;color:#8299a8;margin-bottom:5px}#categoriesTable tbody td[data-label="Category"]:before{display:none}#categoriesTable tbody td[data-label="Actions"]{padding-top:12px;margin-top:6px;border-top:1px solid #edf2f6}#categoriesTable tbody td .btn{white-space:nowrap;min-height:44px}.categories-page .table-responsive{overflow:visible}
+}
+@media screen and (max-width:650px){#categoriesTable tbody{grid-template-columns:1fr}.cat-page-title{font-size:22px}.cat-page-subtitle{font-size:11px}.cat-page-header>div:last-child{width:100%}.cat-page-header>div:last-child .btn{width:100%;justify-content:center}}
