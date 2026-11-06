@@ -3,7 +3,8 @@ $title = "Website CMS & Contact Messages";
 ob_start();
 ?>
 
-<div class="d-flex align-items-center justify-content-between mb-4">
+<link rel="stylesheet" href="<?= url('assets/css/cms-mobile.css') ?>?v=<?= filemtime(__DIR__.'/../../assets/css/cms-mobile.css') ?>"><section class="cms-workspace"><button type="button" class="cms-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
+<div class="cms-page-heading d-flex align-items-center justify-content-between mb-4">
     <div>
         <h4 class="fw-bold outfit-font text-dark mb-1">Website CMS & Messages</h4>
         <p class="text-muted small mb-0">Update public website content dynamically and review customer inquiries and order requests.</p>
@@ -103,23 +104,23 @@ ob_start();
                         <?php else: ?>
                             <?php foreach ($messages as $m): ?>
                                 <tr class="<?= !$m['is_read'] ? 'bg-light-gray' : '' ?>">
-                                    <td class="py-3 px-4">
+                                    <td data-label="Sender" class="py-3 px-4">
                                         <div class="fw-bold text-dark"><?= htmlspecialchars($m['name']) ?></div>
                                         <div class="fs-7 text-muted"><?= htmlspecialchars($m['email']) ?></div>
                                     </td>
-                                    <td class="py-3 fw-semibold text-dark"><?= htmlspecialchars($m['subject']) ?></td>
-                                    <td class="py-3 text-muted small" style="max-width: 300px;">
+                                    <td data-label="Subject" class="py-3 fw-semibold text-dark"><?= htmlspecialchars($m['subject']) ?></td>
+                                    <td data-label="Message" class="py-3 text-muted small" style="max-width: 300px;">
                                         <?= nl2br(htmlspecialchars($m['message'])) ?>
                                     </td>
-                                    <td class="py-3 text-muted small"><?= date('M d, Y h:i A', strtotime($m['created_at'])) ?></td>
-                                    <td class="py-3">
+                                    <td data-label="Received" class="py-3 text-muted small"><?= date('M d, Y h:i A', strtotime($m['created_at'])) ?></td>
+                                    <td data-label="Status" class="py-3">
                                         <?php if ($m['is_read']): ?>
                                             <span class="badge bg-light text-muted border px-3 py-1">Read</span>
                                         <?php else: ?>
                                             <span class="badge bg-warning-subtle text-warning rounded-pill px-3 py-1 fw-bold">New</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="py-3 px-4 text-end">
+                                    <td data-label="Actions" class="py-3 px-4 text-end">
                                         <?php if (!$m['is_read']): ?>
                                             <form action="<?= url('?route=admin/cms') ?>" method="POST" class="d-inline">
                                                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
@@ -141,6 +142,7 @@ ob_start();
     </div>
 </div>
 
+</section>
 <?php
 $content = ob_get_clean();
 require __DIR__ . '/../layouts/admin.php';

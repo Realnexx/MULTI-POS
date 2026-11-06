@@ -912,6 +912,7 @@ ob_start();
             $.get('<?= url("?route=admin/users/single") ?>', { id: userId }, function(response) {
                 if (response.success) {
                     const user = response.user;
+                    $("#btn-edit-from-view").toggle(Boolean(user.can_manage));
                     $("#view_name").text(user.name);
                     $("#view_email").text(user.email);
                     
@@ -956,7 +957,13 @@ ob_start();
                             $(`.edit-user-btn[data-id="${userId}"]`).trigger('click');
                         }, 300);
                     });
+                } else {
+                    $('#viewUserModal').modal('hide');
+                    showToast(response.message || 'User details could not be loaded.', 'error');
                 }
+            }).fail(function(xhr){
+                $('#viewUserModal').modal('hide');
+                showToast((xhr.responseJSON && xhr.responseJSON.message) || 'Unable to load this profile. Your account may not have access.', 'error');
             });
         });
 

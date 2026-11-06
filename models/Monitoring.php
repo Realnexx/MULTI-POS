@@ -37,6 +37,20 @@ class Monitoring {
         try {$user=$_SESSION['user']['id'] ?? null;$branch=self::branch($user);$visitor=hash('sha256',$_SESSION['telemetry_visitor'] ?? bin2hex(random_bytes(32)));$ms=(int)min(4294967295,max(0,round((microtime(true)-self::$started)*1000)));$stmt=$conn->prepare('INSERT INTO page_telemetry(route,user_id,branch_id,visitor_key,status_code,duration_ms) VALUES (?,?,?,?,?,?)');$stmt->bind_param('siisii',$route,$user,$branch,$visitor,$status,$ms);$stmt->execute();}
         catch(Throwable $e){error_log('Page monitoring write unavailable.');}
     }
+    public static function tablePage($user,$from,$to,$kind,$input){
+        require_once __DIR__.'/User.php';if(!User::has_permission($user,'view_monitoring'))throw new DomainException('Monitoring access denied.');
+        global $conn;$where='created_at>=? AND created_at<?';$params=[$from.' 00:00:00',date('Y-m-d',strtotime($to.' +1 day')).' 00:00:00'];$types='ss';
+        if(!User::has_all_branch_access($user)){$where.=' AND branch_id=?';$params[]=User::access_context($user)['branch_id']??0;$types.='i';}
+        $read=static function($sql,$t,$p)use($conn){$stmt=$conn->prepare($sql);$stmt->bind_param($t,...$p);$stmt->execute();return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);};
+        $pages=$kind==='pages';$base=$pages?'SELECT route,COUNT(*) views,ROUND(AVG(duration_ms)) average_ms,SUM(status_code>=400) errors FROM page_telemetry WHERE '.$where.' GROUP BY route':'SELECT event_type,route,user_id,branch_id,status_code,created_at FROM security_events WHERE '.$where;
+        $columns=$pages?['route','views','average_ms','errors']:['created_at','event_type','route','user_id','branch_id','status_code'];
+        $total=(int)$read('SELECT COUNT(*) n FROM ('.$base.') records',$types,$params)[0]['n'];
+        $filtered='SELECT * FROM ('.$base.') records';$search=is_string($input['search']['value']??null)?mb_substr(trim($input['search']['value']),0,100):'';
+        if($search!==''){$fields=$pages?['route']:['event_type','route'];$filtered.=' WHERE ('.implode(' OR ',array_map(static function($f){return $f.' LIKE ?';},$fields)).')';foreach($fields as $f){$types.='s';$params[]='%'.$search.'%';}}
+        $count=(int)$read('SELECT COUNT(*) n FROM ('.$filtered.') filtered',$types,$params)[0]['n'];$column=$columns[(int)($input['order'][0]['column']??($pages?1:0))]??$columns[0];$direction=($input['order'][0]['dir']??'desc')==='asc'?'ASC':'DESC';
+        $length=max(1,min(100,(int)($input['length']??10)));$start=max(0,min(10000000,(int)($input['start']??0)));
+        return ['draw'=>(int)($input['draw']??0),'recordsTotal'=>$total,'recordsFiltered'=>$count,'data'=>$read($filtered.' ORDER BY '.$column.' '.$direction.($column!=='route'?',route ASC':'').' LIMIT '.$length.' OFFSET '.$start,$types,$params)];
+    }
     public static function report($user,$from,$to) {
         require_once __DIR__.'/User.php';
         if(!User::has_permission($user,'view_monitoring'))throw new DomainException('Monitoring access denied.');

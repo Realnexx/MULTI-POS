@@ -65,7 +65,7 @@ class PermissionSeeder {
   try {
    foreach($catalog as $name=>$info) {
     if($name==='use_split_payments')continue;
-    if(in_array($info[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit'],true))continue;
+    if(in_array($info[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit','Merchant Payouts','Branch Settings'],true))continue;
     $stmt=$conn->prepare('SELECT id FROM permissions WHERE name=?');$stmt->bind_param('s',$name);$stmt->execute();$found=$stmt->get_result()->fetch_assoc();$stmt->close();
     if(!$found) { $stmt=$conn->prepare('INSERT INTO permissions(name,description,module) VALUES (?,?,?)');$stmt->bind_param('sss',$name,$info[0],$info[1]);$stmt->execute();$stmt->close(); }
    }
@@ -76,11 +76,11 @@ class PermissionSeeder {
    $grant=$conn->prepare('INSERT IGNORE INTO role_permissions(role_id,permission_id) VALUES (?,?)');
    foreach($super as $role) {
     $rid=(int)$role['id'];$conn->query('UPDATE roles SET is_system=1 WHERE id='.$rid);
-    foreach($ids as $pid) { $grant->bind_param('ii',$rid,$pid);$grant->execute(); }
+    foreach($ids as $permissionName=>$pid) { if(($catalog[$permissionName][1]??'')==='Merchant Payouts')continue; $grant->bind_param('ii',$rid,$pid);$grant->execute(); }
    }
    foreach($roles as $role) {
     $rid=(int)$role['id'];$name=strtolower(trim($role['name']));$wanted=[];
-    if($name==='admin') $wanted=array_keys(array_filter($catalog,static function($entry){return !in_array($entry[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit'],true);}));
+    if($name==='admin') $wanted=array_keys(array_filter($catalog,static function($entry){return !in_array($entry[1],['Online Orders','Pricing Tiers','Demo Requests','Promotions','Payments','Customer Credit','Merchant Payouts','Branch Settings'],true);}));
     elseif($name==='cashier') $wanted=['access_pos','view_dashboard'];
     elseif($name==='manager') {
      $has=$conn->query('SELECT COUNT(*) n FROM role_permissions WHERE role_id='.$rid)->fetch_assoc()['n'];

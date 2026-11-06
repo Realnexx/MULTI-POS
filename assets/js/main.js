@@ -286,6 +286,15 @@ function renderCart(cartItems, subtotal, discount, total) {
     }
     $('#cartSubtotal').text('₱' + parseFloat(subtotal).toFixed(2));
     $('#cartTotal').text('₱' + parseFloat(total).toFixed(2));
+    const cartBar=document.getElementById('posViewCartBar');
+    if(cartBar){
+        const count=cartItems.reduce((sum,item)=>sum+Number(item.quantity||0),0);
+        cartBar.hidden=count===0;
+        document.body.classList.toggle('pos-has-cart',count>0);
+        document.getElementById('posViewCartCount').textContent=count+(count===1?' item':' items');
+        document.getElementById('posViewCartTotal').textContent='₱'+Number(total).toFixed(2);
+    }
+
     
     // Recalculate change if amount tendered is already filled
     calculateChange();
@@ -1932,3 +1941,23 @@ function renderFinance(f) {
     if(!f){box.textContent='';return;}
     box.textContent=(f.tax_cents?'Tax '+(f.tax_inclusive?'(included) ':'')+': PHP '+(f.tax_cents/100).toFixed(2)+'  ':'')+(f.service_cents?'Service charge: PHP '+(f.service_cents/100).toFixed(2):'');
 }
+
+ document.addEventListener('click',function(event){
+  const link=event.target.closest('#posViewCartBar');if(!link)return;
+  const order=document.getElementById('posOrder');if(!order)return;
+  event.preventDefault();order.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  order.setAttribute('tabindex','-1');order.focus({preventScroll:true});
+ });
+// The cart shortcut is only useful while browsing away from the order section.
+(function () {
+    function watchCartVisibility() {
+        const order = document.getElementById('posOrder');
+        if (!order || !('IntersectionObserver' in window)) return;
+        const observer = new IntersectionObserver(entries => {
+            document.body.classList.toggle('pos-cart-in-view', entries[0].isIntersecting);
+        }, { threshold: 0 });
+        observer.observe(order);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchCartVisibility);
+    else watchCartVisibility();
+})();

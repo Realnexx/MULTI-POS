@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(document.querySelector('.landing-redesign'))return;
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let initialized = false;
   function initializeMotion() {

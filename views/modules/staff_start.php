@@ -32,7 +32,7 @@ ob_start();
     <?php if (!$context['global'] && !$context['branch_id']): ?>
         <div class="staff-assignment" role="status">
             <span class="material-symbols-outlined" aria-hidden="true">info</span>
-            <div><strong>Let's set up your branch</strong><p>Ask an administrator to assign your branch before you start working.</p></div>
+            <div><strong>Let's set up your branch</strong><?php if($context['admin'] && User::has_permission($_SESSION['user']['id'],'manage_branches')): ?><p>Create your first branch to start managing your business.</p><a class="btn btn-primary mt-2" href="<?= url('?route=admin/branches') ?>">Create your branch</a><?php else: ?><p>Ask an administrator to assign your branch before you start working.</p><?php endif; ?></div>
         </div>
     <?php else: ?>
         <div class="staff-section-heading"><div><h2>Get started</h2><p>Choose where you'd like to work.</p></div><span class="staff-section-label">Quick access</span></div>

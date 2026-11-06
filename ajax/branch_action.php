@@ -66,8 +66,9 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $phone = sanitize($_POST['phone'] ?? '');
     $status = sanitize($_POST['status'] ?? 'Active');
     $manager_id = !empty($_POST['manager_id']) ? intval($_POST['manager_id']) : null;
-    if (!User::is_superadmin($_SESSION['user']['id'])) { $existing=Branch::find_by_id((int)($_POST['branch_id']??0)); if ($manager_id !== ($existing['manager_id'] ? (int)$existing['manager_id'] : null)) access_denied('Only Superadmin can reassign branch managers.'); }
+    if (!User::is_superadmin($_SESSION['user']['id']) && $manager_id) access_denied('Create your branch first, then assign authorized staff.');
     $staff_ids = isset($_POST['staff_ids']) ? $_POST['staff_ids'] : [];
+    if(!User::is_superadmin($_SESSION['user']['id']) && $staff_ids) access_denied('Create your branch first, then assign authorized staff.');
     
     $data = [
         'name' => $name,

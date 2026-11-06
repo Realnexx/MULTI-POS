@@ -21,6 +21,10 @@ class MonitoringController {
         $from=$date($_GET['from'] ?? null,date('Y-m-d',strtotime('-6 days')));$to=$date($_GET['to'] ?? null,date('Y-m-d'));
         if($from>$to){$swap=$from;$from=$to;$to=$swap;}
         if(strtotime($to)-strtotime($from)>366*86400)$from=date('Y-m-d',strtotime($to.' -366 days'));
+        if(in_array($_GET['data']??'', ['pages','security'],true)){
+            header('Content-Type: application/json');header('Cache-Control: no-store');
+            try{echo json_encode(Monitoring::tablePage((int)$_SESSION['user']['id'],$from,$to,$_GET['data'],$_GET));}catch(Throwable $e){error_log('Monitoring table failed: '.get_class($e));http_response_code(500);echo json_encode(['error'=>'Monitoring records could not be loaded.','data'=>[],'draw'=>(int)($_GET['draw']??0),'recordsTotal'=>0,'recordsFiltered'=>0]);}return;
+        }
         $report=Monitoring::report((int)$_SESSION['user']['id'],$from,$to);
         require __DIR__.'/../views/modules/monitoring.php';
     }

@@ -12,6 +12,10 @@ if (($argv[1] ?? '') === '--endpoint') {
     $_POST=json_decode(base64_decode($argv[4]),true);
     $_SERVER['REQUEST_METHOD']='POST';
     $_SERVER['HTTP_X_REQUESTED_WITH']='XMLHttpRequest';
+    if($argv[3]==='payout_request'){
+        $_SESSION['user']=['id'=>(int)($_POST['_actor']??7001),'branch_id'=>1];session_write_close();require $argv[2].'/models/MerchantPayout.php';
+        try{$ref=MerchantPayout::request((int)$_POST['account'],$_POST['amount'],$_POST['request_key'],$_POST['password']);echo json_encode(['success'=>true,'ref'=>$ref]);}catch(DomainException $e){echo json_encode(['success'=>false,'message'=>$e->getMessage()]);}exit;
+    }
     if($argv[3]==='demo_guard'){$_SESSION['user']['id']=2;$_SERVER['SCRIPT_NAME']='/pos/ajax/test.php';require $argv[2].'/middleware/rbac.php';require_permission('access_pos');echo json_encode(['success'=>true]);exit;}
     if($argv[3]==='auth_factor') {
         unset($_SESSION['user'],$_SESSION['pending_mfa']);
@@ -287,6 +291,8 @@ try {
     if(($argv[1]??'')==='--catalog-only'){require $root.'/tools/tests/public-catalog-cases.php';echo "All {$checks} public catalog checks passed.\n";return;}
     if(($argv[1]??'')==='--demo-only'){require $root.'/tools/tests/demo-account-cases.php';echo "All {$checks} demo account checks passed. Source data was not modified.\n";return;}
     if(($argv[1]??'')==='--settings-only'){require $root.'/tools/tests/system-settings-cases.php';echo "All {$checks} system settings checks passed. Source data was not modified.\n";return;}
+    if(($argv[1]??'')==='--branch-owner-only'){require $root.'/tools/tests/branch-owner-cases.php';echo "All {$checks} branch owner checks passed.\n";return;}
+    if(($argv[1]??'')==='--payouts-only'){require $root.'/tools/tests/merchant-payout-cases.php';echo "All {$checks} payout checks passed. No provider calls were made. Source data was not modified.\n";return;}
     if(($argv[1]??'')==='--qrph-only'){require $root.'/tools/tests/pos-qrph-cases.php';echo "All {$checks} QR Ph checks passed. No provider calls were made.\n";return;}
     if(($argv[1]??'')==='--paymongo-only'){
         $conn->query("INSERT INTO users(id,name,email,password,branch_id) VALUES(2,'Gateway test admin','gateway-admin@invalid.local','not-a-login',1)");

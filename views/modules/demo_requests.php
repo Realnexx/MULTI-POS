@@ -4,7 +4,7 @@ $summary=$summary??['total'=>0,'new'=>0,'contacted'=>0,'closed'=>0];$counts=$sum
 $icon=static function($name){return '<i class="ti ti-'.htmlspecialchars($name,ENT_QUOTES,'UTF-8').'" aria-hidden="true"></i>';};ob_start();
 ?>
 <link rel="stylesheet" href="<?= url('assets/css/demo-requests-admin.css?v='.filemtime(__DIR__.'/../../assets/css/demo-requests-admin.css')) ?>">
-<section class="demo-admin-page">
+<section class="demo-admin-page"><button type="button" class="demo-mobile-back" onclick="document.getElementById('adminMoreNavToggle').click()" aria-controls="adminMorePage"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to More</button>
 <header class="demo-admin-header"><div><span class="demo-admin-eyebrow">BUSINESS ENQUIRIES</span><h3><?= $icon('clipboard-list') ?> Demo requests</h3><p>Review business needs and keep track of each conversation.</p></div><a class="btn btn-outline-primary" href="<?= url('?route=request_demo') ?>"><?= $icon('external-link') ?> View request page</a></header>
 <div class="demo-admin-stats"><?php foreach(['all'=>['All requests',(int)$summary['total'],'inbox'],'new'=>['New',$counts['new'],'bell'],'contacted'=>['Contacted',$counts['contacted'],'message-circle'],'closed'=>['Closed',$counts['closed'],'circle-check']] as $key=>$stat): ?><div class="demo-admin-stat"><span class="demo-admin-stat-icon"><?= $icon($stat[2]) ?></span><div><span><?= $stat[0] ?></span><strong><?= $stat[1] ?></strong></div></div><?php endforeach; ?></div>
 <p class="demo-admin-caption">Search and browse all submissions. Dates are shown in Philippine time.</p>

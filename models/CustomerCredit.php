@@ -7,14 +7,32 @@ class CustomerCreditValidation extends DomainException {
 class CustomerCredit {
     public static function ready(){return (int)RecipeInventory::rows("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('credit_accounts','credit_business_branches','credit_holds','credit_invoices','credit_repayments','credit_allocations','credit_audit','credit_policies','credit_limit_reviews','sale_payment_parts','split_orders')")[0]['n']===11;}
     public static function permission($name){if(!User::has_permission($_SESSION['user']['id']??0,$name))throw new DomainException('Permission required: '.$name);}
-    public static function owner($branch){User::assert_branch($branch);$r=RecipeInventory::rows('SELECT owner_id FROM credit_business_branches WHERE branch_id=?','i',[$branch])[0]??null;if(!$r)throw new DomainException('Superadmin must configure the credit business owner for this branch.');return (int)$r['owner_id'];}
+    public static function owner($branch){
+        User::assert_branch($branch);
+        return RecipeInventory::atomic(function()use($branch){
+            RecipeInventory::rows('SELECT id FROM branches WHERE id=? FOR UPDATE','i',[$branch]);
+            $r=RecipeInventory::rows('SELECT owner_id FROM credit_business_branches WHERE branch_id=?','i',[$branch])[0]??null;
+            if($r)return (int)$r['owner_id'];
+            // Resolve from explicit Admin branch assignments, never from whichever staff member opens the page.
+            $owners=RecipeInventory::rows("SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.deleted_at IS NULL AND LOWER(REPLACE(REPLACE(REPLACE(r.name,' ',''),'_',''),'-',''))='admin' AND (u.branch_id=? OR EXISTS(SELECT 1 FROM admin_branch_access a WHERE a.user_id=u.id AND a.branch_id=?))",'ii',[$branch,$branch]);
+            if(count($owners)!==1)throw new DomainException('This branch needs one unambiguous Admin owner. Superadmin must resolve its branch assignments.');
+            $owner=(int)$owners[0]['id'];
+            RecipeInventory::query('INSERT INTO credit_business_branches(branch_id,owner_id) VALUES(?,?)','ii',[$branch,$owner]);
+            self::audit(['owner_id'=>$owner],'business_branch_assigned',['branch_id'=>$branch,'automatic'=>true]);
+            return $owner;
+        });
+    }
     public static function scope($owner){$ctx=User::access_context($_SESSION['user']['id']??0);if($ctx['global'])return;foreach($ctx['branch_ids'] as $branch)if(RecipeInventory::rows('SELECT branch_id FROM credit_business_branches WHERE branch_id=? AND owner_id=?','ii',[$branch,$owner]))return;throw new DomainException('This customer belongs to another business.');}
     public static function account($id,$lock=false){$a=RecipeInventory::rows('SELECT * FROM credit_accounts WHERE id=?'.($lock?' FOR UPDATE':''),'i',[$id])[0]??null;if(!$a)throw new DomainException('Customer credit account not found.');self::scope($a['owner_id']);return $a;}
     public static function audit($a,$event,$details=[]){RecipeInventory::query('INSERT INTO credit_audit(account_id,owner_id,actor_id,event,details) VALUES(?,?,?,?,?)','iiiss',[$a['id']??null,$a['owner_id'],$_SESSION['user']['id']??null,$event,json_encode($details,JSON_THROW_ON_ERROR)]);}
+    public static function canConfigureOwnership(){return User::is_product_branch_admin($_SESSION['user']['id']??0) && User::has_permission($_SESSION['user']['id']??0,'manage_credit_policy');}
     public static function bind($branch,$owner){
-        if(!User::is_superadmin($_SESSION['user']['id']??0))throw new DomainException('Only Superadmin can configure business ownership.');
+        if(!self::canConfigureOwnership())throw new DomainException('Admin role and Manage Credit Policy permission are required.');
+        $actor=(int)($_SESSION['user']['id']??0);$super=User::is_superadmin($actor);
+        if(!$super && (int)$owner!==$actor)throw new DomainException('Admins may configure credit ownership only for themselves.');
         $ctx=User::access_context($owner);if(!$ctx['global'] && (!$ctx['admin'] || !User::can_access_branch($owner,$branch)))throw new DomainException('Choose an Admin assigned to this branch or a Superadmin.');User::assert_branch($branch);
-        RecipeInventory::atomic(function()use($branch,$owner){$old=RecipeInventory::rows('SELECT * FROM credit_business_branches WHERE branch_id=? FOR UPDATE','i',[$branch])[0]??null;
+        RecipeInventory::atomic(function()use($branch,$owner,$super){RecipeInventory::rows('SELECT id FROM branches WHERE id=? FOR UPDATE','i',[$branch]);$old=RecipeInventory::rows('SELECT * FROM credit_business_branches WHERE branch_id=? FOR UPDATE','i',[$branch])[0]??null;
+            if(!$super && $old && (int)$old['owner_id']!==$owner)throw new DomainException('This branch already belongs to another credit business. Contact Superadmin.');
             if($old && (int)$old['owner_id']!==$owner && (RecipeInventory::rows('SELECT id FROM credit_invoices WHERE branch_id=? LIMIT 1','i',[$branch]) || RecipeInventory::rows('SELECT id FROM split_orders WHERE branch_id=? LIMIT 1','i',[$branch])))throw new DomainException('This branch has financial history. Ownership must be migrated explicitly.');
             RecipeInventory::query('INSERT INTO credit_business_branches(branch_id,owner_id) VALUES(?,?) ON DUPLICATE KEY UPDATE owner_id=VALUES(owner_id)','ii',[$branch,$owner]);self::audit(['owner_id'=>$owner],'business_branch_assigned',['branch_id'=>$branch]);
         });

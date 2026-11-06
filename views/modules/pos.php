@@ -235,7 +235,7 @@ ob_start();
 // ── Branch Selection Mode (Admin without terminal) ──────────────
 if (!empty($branch_select_mode)):
 ?>
-<main class="flex-grow flex items-center justify-center h-full overflow-hidden bg-background">
+<main class="pos-branch-selector flex-grow flex items-center justify-center h-full overflow-hidden bg-background">
     <div class="w-full max-w-2xl mx-auto px-6 py-8">
         <div class="text-center mb-10">
             <div class="w-16 h-16 rounded-2xl product-count-badge flex items-center justify-center text-white shadow-lg mx-auto mb-5">
@@ -520,6 +520,7 @@ endif;
 
 <dialog id="pos-discount-approval-dialog" aria-labelledby="pos-approval-title" oncancel="if(this.dataset.sending==='1')event.preventDefault()"><form onsubmit="submitPosDiscountApproval(event)" novalidate><header><span class="pos-approval-icon material-symbols-outlined" aria-hidden="true">verified_user</span><div><h2 id="pos-approval-title">Request discount approval</h2><p>Send the reason to your supervisor for review.</p></div><button type="button" class="pos-approval-close" onclick="closePosDiscountApproval()" aria-label="Close approval request"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header><div class="pos-approval-body"><div class="pos-approval-summary"><span>Requested manual discount</span><strong id="pos-approval-amount"></strong></div><label for="pos-approval-reason">Reason for discount</label><textarea id="pos-approval-reason" name="reason" rows="3" minlength="5" maxlength="255" required placeholder="Explain why this discount is needed…" aria-describedby="pos-approval-hint pos-approval-error" autofocus></textarea><p id="pos-approval-hint">5–255 characters. Approval applies to this cart and amount, and expires after 30 minutes.</p><p id="pos-approval-error" role="alert"></p></div><footer><button type="button" onclick="closePosDiscountApproval()">Cancel</button><button type="submit" id="pos-approval-submit">Send request</button></footer></form></dialog>
 <dialog id="pos-offers-dialog" aria-labelledby="pos-offers-title"><header><div><p>CHOOSE YOUR SAVINGS</p><h2 id="pos-offers-title">Promotions &amp; offers</h2></div><button type="button" onclick="document.getElementById('pos-offers-dialog').close()" aria-label="Close offers">×</button></header><p class="pos-offers-intro">Select one offer to apply it, or copy a code. Nothing is applied automatically.</p><p id="pos-offers-feedback" role="status" aria-live="polite"></p><div id="pos-offers-list"></div></dialog>
+<a id="posViewCartBar" class="pos-view-cart-bar" href="#posOrder" hidden><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span><span><strong>View cart</strong><small id="posViewCartCount">0 items</small></span><strong id="posViewCartTotal">₱0.00</strong><span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span></a>
 <nav class="pos-mobile-navigation" aria-label="POS sections">
     <a href="#posCatalog"><span class="material-symbols-outlined" aria-hidden="true">restaurant_menu</span>Browse products</a>
     <a href="#posOrder"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>View order</a>

@@ -26,14 +26,14 @@ class CheckoutPolicy {
         return array_values(array_unique($methods));
     }
     public static function assertMethod($method,$pos=false) {if(!is_string($method)||!in_array($method,$pos?array_unique(array_merge(self::methods(),self::posMethods())):self::methods(),true))throw new DomainException('This payment method is disabled. Select an available method.');}
-    public static function calculate($subtotal,$eligible,$discount) {
+    public static function calculate($subtotal,$eligible,$discount,$branch=null) {
         if($subtotal<0||$eligible<0||$eligible>$subtotal)throw new DomainException('Invalid checkout subtotal.');
-        $discount=self::cents($discount);$cap=self::rate(Setting::get('discount_max_percent','100'));
-        if(Setting::get('discount_enabled','1')!=='1'&&$discount>0)throw new DomainException('Discounts are disabled.');
+        $discount=self::cents($discount);$cap=self::rate(Setting::branchGet($branch,'discount_max_percent','100'));
+        if(Setting::branchGet($branch,'discount_enabled','1')!=='1'&&$discount>0)throw new DomainException('Discounts are disabled.');
         if($discount>$eligible||$discount>intdiv($eligible*$cap,10000))throw new DomainException('Discount exceeds the eligible products or configured maximum.');
-        $base=$subtotal-$discount;$taxRate=Setting::get('tax_enabled','0')==='1'?self::rate(Setting::get('tax_rate','12')):0;
-        $chargeRate=Setting::get('service_charge_enabled','0')==='1'?self::rate(Setting::get('service_charge','0')):0;
-        $inclusive=Setting::get('tax_mode','exclusive')==='inclusive';
+        $base=$subtotal-$discount;$taxRate=Setting::branchGet($branch,'tax_enabled','0')==='1'?self::rate(Setting::branchGet($branch,'tax_rate','12')):0;
+        $chargeRate=Setting::branchGet($branch,'service_charge_enabled','0')==='1'?self::rate(Setting::branchGet($branch,'service_charge','0')):0;
+        $inclusive=Setting::branchGet($branch,'tax_mode','exclusive')==='inclusive';
         $tax=$inclusive?(int)round($base*$taxRate/(10000+$taxRate)):(int)round($base*$taxRate/10000);
         $charge=(int)round($base*$chargeRate/10000);$total=$base+($inclusive?0:$tax)+$charge;
         if($total>9999999999)throw new DomainException('Order exceeds the supported total.');
@@ -65,7 +65,7 @@ class CheckoutPolicy {
         $row=$db->query("SELECT setting_value FROM settings WHERE setting_key='receipt_next_number' FOR UPDATE")->fetch_assoc();
         $number=max((int)$row['setting_value'],(int)Setting::get('receipt_start_number','1'));$prefix=Setting::get('receipt_prefix','SHH-');
         if(!preg_match('/^[A-Za-z0-9-]{1,20}$/D',$prefix))$prefix='SHH-';
-        $receipt=$prefix.str_pad((string)$number,6,'0',STR_PAD_LEFT);$snapshot['header']=Setting::get('receipt_header','');$snapshot['footer']=Setting::get('receipt_footer','Thank you for your visit!');
+        $receipt=$prefix.str_pad((string)$number,6,'0',STR_PAD_LEFT);$branchRow=$db->query('SELECT branch_id FROM sales WHERE id='.(int)$sale)->fetch_assoc();$receiptBranch=$branchRow['branch_id']??null;$snapshot['header']=Setting::branchGet($receiptBranch,'receipt_header','');$snapshot['footer']=Setting::branchGet($receiptBranch,'receipt_footer','Thank you for your visit!');
         $s=$db->prepare('INSERT INTO sale_receipts(sale_id,receipt_number,snapshot) VALUES (?,?,?)');$json=json_encode($snapshot,JSON_THROW_ON_ERROR);$s->bind_param('iss',$sale,$receipt,$json);$s->execute();Setting::set('receipt_next_number',(string)($number+1),'pos');
     }
     public static function forSale($sale) {

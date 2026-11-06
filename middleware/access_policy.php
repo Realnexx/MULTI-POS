@@ -11,7 +11,7 @@ function access_page_rules() {
  'admin/pricing'=>'view_pricing_tiers','admin/demo_requests/data'=>'view_demo_requests','admin/demo_requests'=>'view_demo_requests','admin/cms'=>'access_website_admin','admin/reports'=>'view_reports','admin/reports/print'=>'view_reports',
  'admin/branches'=>'manage_branches','admin/branches/report'=>'manage_branches','admin/settings'=>'manage_settings',
  'admin/activity_logs'=>'view_activity_logs','admin/activity_logs/data'=>'view_activity_logs','admin/activity_logs/print'=>'view_activity_logs',
- 'pos/payments'=>'view_payment_security','pos/credit'=>'view_customer_credit',
+ 'pos/payouts'=>'view_merchant_payouts','pos/payments'=>'view_payment_security','pos/credit'=>'view_customer_credit',
  'pos'=>'access_pos','pos/history'=>'access_pos','pos/history/data'=>'access_pos','pos/history/stats'=>'access_pos','pos/receipt'=>'access_pos','pos/history/update_status'=>'refund_sales',
  'inventory/transfers'=>['transfer_products','approve_stock_transfers','receive_stock_transfers','view_stock_transfers'],
  'pos/shifts'=>['manage_cashier_schedules','view_own_shifts','open_cash_shift','close_cash_shift','cash_drawer_movements','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','manage_registers','view_shift_reports'],
@@ -63,8 +63,9 @@ function authorize_page($route) {
  $rules=access_page_rules();
  if(isset($rules[$route])) {
   require_permissions((array)$rules[$route]);
-  enforce_branch_context();
-  if (in_array($route,['admin/settings','admin/roles','admin/permissions/data','admin/pricing','admin/demo_requests','admin/demo_requests/data','admin/cms','admin/monitoring'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can access shared system administration.');
+  enforce_branch_context($route==='admin/branches');
+  if (in_array($route,['admin/roles','admin/permissions/data','admin/pricing','admin/demo_requests','admin/demo_requests/data','admin/cms','admin/monitoring'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can access shared system administration.');
+  if($route==='admin/settings' && !User::is_product_branch_admin($_SESSION['user']['id']))access_denied('Only Admin and Superadmin can manage settings.');
   if (strpos($route, 'admin/branches') === 0 && !User::can_select_branch($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
   if($_SERVER['REQUEST_METHOD']==='POST') enforce_csrf();
   if($route==='pos/history/update_status') require_write_request();
@@ -79,10 +80,10 @@ function authorize_action($endpoint,$action) {
  if(!isset($rules[$endpoint][$action])) access_denied('Unknown action.',400);
  require_permissions((array)$rules[$endpoint][$action]);
  if (in_array($endpoint,['role_action','cms_action'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can modify shared system configuration.');
- enforce_branch_context();
+ enforce_branch_context($endpoint==='branch_action');
  if ($endpoint === 'branch_action' && !User::can_select_branch($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
  if ($endpoint === 'branch_action' && !User::is_superadmin($_SESSION['user']['id'])) {
-  if ($action === 'create') access_denied('Only Superadmin can create branches and assign branch access.');
+
   if (in_array($action,['get','overview','validate_delete','delete','update'],true)) {
    $target=$action==='update'?($_POST['branch_id']??0):($_POST['id']??$_GET['id']??0);
    if(!User::can_access_branch($_SESSION['user']['id'],$target)) access_denied('This branch is not assigned to your account.');
@@ -112,11 +113,12 @@ function require_write_request() {
 }
 
 // Refresh assignments from the database; never trust login fields or stale session roles.
-function enforce_branch_context() {
+function enforce_branch_context($allowOwnerSetup=false) {
  $context = User::access_context($_SESSION['user']['id']);
  foreach (['role','branch','branch_id'] as $key) $_SESSION['user'][$key] = $context[$key];
  if ($context['global']) return;
  if (!$context['staff']) access_denied();
+ if (!$context['branch_id'] && $allowOwnerSetup && $context['admin'] && User::has_permission($_SESSION['user']['id'],'manage_branches')) return;
  if (!$context['branch_id']) access_denied('Your account needs a branch. Ask an administrator to assign one before continuing.');
  foreach (['_GET','_POST','_REQUEST'] as $source) {
   if (!empty($GLOBALS[$source]['branch_id']) && $GLOBALS[$source]['branch_id'] !== 'all' && !User::can_access_branch($_SESSION['user']['id'], $GLOBALS[$source]['branch_id'])) access_denied('You can only access your assigned branch.');

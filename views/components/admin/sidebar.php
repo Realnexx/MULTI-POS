@@ -22,7 +22,7 @@ $can_view_product   = User::has_permission($user_id, 'view_product');
 $can_edit_product   = User::has_permission($user_id, 'edit_product');
 $can_manage_users   = User::has_permission($user_id, 'manage_users');
 $can_manage_roles   = (User::is_superadmin($user_id) && User::has_permission($user_id, 'manage_roles'));
-$can_manage_settings= (User::is_superadmin($user_id) && User::has_permission($user_id, 'manage_settings'));
+$can_manage_settings= (User::is_product_branch_admin($user_id) && User::has_permission($user_id, 'manage_settings'));
 $can_manage_branches = User::has_permission($user_id, 'manage_branches') && User::can_select_branch($user_id);
 $can_manage_expenses = User::has_permission($user_id, 'manage_expenses');
 $can_view_logs = User::has_permission($user_id, 'view_activity_logs');
@@ -108,6 +108,9 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
         <?php endif; ?>
         <?php if ($can_customer_credit): ?>
         <li class="sidebar-item <?= $route === 'pos/credit' ? 'selected' : '' ?>"><a class="sidebar-link primary-hover-bg <?= $route === 'pos/credit' ? 'active' : '' ?>" href="<?= url('?route=pos/credit') ?>"><iconify-icon icon="solar:wallet-money-bold-duotone" class="fs-6" aria-hidden="true"></iconify-icon><span class="hide-menu">Customer Credit / Utang</span></a></li>
+        <?php endif; ?>
+        <?php if(User::has_permission($user_id,'view_merchant_payouts')): ?>
+        <li class="sidebar-item"><a class="sidebar-link <?= $route==='pos/payouts'?'active':'' ?>" href="<?= url('?route=pos/payouts') ?>"><iconify-icon icon="solar:card-send-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Merchant Payouts</span></a></li>
         <?php endif; ?>
         <!-- INVENTORY & FINANCE -->
         <?php $canShift=false; foreach (['manage_cashier_schedules','view_own_shifts','open_cash_shift','close_cash_shift','cash_drawer_movements','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','manage_registers','view_shift_reports'] as $shiftPermission) if (User::has_permission($user_id,$shiftPermission)) $canShift=true; if ($canShift): ?>
@@ -320,6 +323,9 @@ $all_nav_catalog = [
         'icon'  => 'solar:bag-4-line-duotone',
         'group' => 'Store Operations',
         'allow' => $can_online_orders,
+    ],
+    [
+        'route' => 'pos/payouts', 'short'=>'Payouts', 'title'=>'Merchant Payouts', 'desc'=>'Withdrawals, settlements & history', 'icon'=>'solar:card-send-bold-duotone', 'group'=>'Store Operations', 'allow'=>User::has_permission($user_id,'view_merchant_payouts'),
     ],
     [
         'route' => 'pos/credit',
@@ -625,10 +631,10 @@ foreach ($more_nav_items as $nav_item) {
           <p class="admin-more-subtitle">More Modules &middot; <?= count($more_nav_items) ?> Available</p>
         </div>
       </div>
-      <button type="button" class="admin-more-close-btn" id="adminMorePageClose" aria-label="Close menu page">
+      <a href="<?= url('?route=dashboard') ?>" class="admin-more-close-btn" id="adminMorePageClose" aria-label="Back to dashboard">
         <i class="ti ti-arrow-left"></i>
         <span>Back</span>
-      </button>
+      </a>
     </header>
 
     <!-- Search Bar -->
@@ -720,12 +726,6 @@ foreach ($more_nav_items as $nav_item) {
     const currentlyOpen = morePage.classList.contains('is-open');
     setMorePageOpen(!currentlyOpen);
   });
-
-  if (closeBtn) {
-    closeBtn.addEventListener('click', function() {
-      setMorePageOpen(false);
-    });
-  }
 
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' && morePage.classList.contains('is-open')) {

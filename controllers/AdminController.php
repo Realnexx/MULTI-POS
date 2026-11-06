@@ -201,7 +201,8 @@ class AdminController {
         require_permission('manage_users');
         header('Content-Type: application/json');
         $id = intval($_GET['id'] ?? 0);
-        $this->validateUserAccess($id, []);
+        // Reading your own profile does not grant permission to change Admin roles.
+        if($id!==(int)$_SESSION['user']['id'])$this->validateUserAccess($id, []);
         $user = User::find_by_id($id);
         if ($user) { unset($user['password'], $user['pos_pin']); if (User::is_superadmin($_SESSION['user']['id'])) $user['assigned_branches']=User::access_context($id)['branch_ids']; }
         
@@ -209,6 +210,7 @@ class AdminController {
             // Include roles since find_by_id doesn't natively include them in the same format as ALL
             $roles = User::get_user_roles($id);
             $user['roles'] = implode(', ', array_column($roles, 'name'));
+            $user['can_manage']=User::can_manage_user($_SESSION['user']['id'],$id);
             
             echo json_encode(['success' => true, 'user' => $user]);
         } else {
@@ -421,6 +423,13 @@ class AdminController {
 
     public function settings() {
         require_permission('manage_settings');
+        if(!User::is_superadmin($_SESSION['user']['id'])){require __DIR__.'/../controllers/BranchSettingsController.php';(new BranchSettingsController())->index();return;}
+        if(($_GET['data']??'')==='paymongo_checkouts'){
+            require_once __DIR__.'/../models/PayMongo.php';
+            header('Content-Type: application/json');header('Cache-Control: no-store');
+            try{echo json_encode(PayMongo::checkoutPage($_GET));}catch(Throwable $e){error_log('PayMongo checkout listing failed: '.get_class($e));http_response_code(500);echo json_encode(['draw'=>(int)($_GET['draw']??0),'recordsTotal'=>0,'recordsFiltered'=>0,'data'=>[],'error'=>'Checkouts could not be loaded. Please retry.']);}return;
+        }
+
         enforce_csrf();
 
         $cashiers = []; // Pre-initialize to prevent undefined variable error

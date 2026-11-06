@@ -189,6 +189,22 @@ class PayMongo {
         if(PosQrPayment::ready() && RecipeInventory::rows("SELECT id FROM pos_qr_payments WHERE sale_id=? AND state='paid' LIMIT 1",'i',[$sale]))throw new DomainException('Refund this QR Ph payment through PayMongo and reconcile it; a local refund does not return the customer funds.');
         if(self::ready() && RecipeInventory::rows("SELECT id FROM paymongo_payments WHERE sale_id=? AND state='paid' LIMIT 1",'i',[$sale]))throw new DomainException('This is a PayMongo payment. A local refund cannot return gateway funds. Ask an administrator to refund and reconcile it through PayMongo.');
     }
+    public static function checkoutPage($input){
+        $actor=(int)($_SESSION['user']['id']??0);
+        if(!User::has_permission($actor,'manage_settings'))throw new DomainException('Payment settings permission required.');
+        $result=['draw'=>(int)($input['draw']??0),'recordsTotal'=>0,'recordsFiltered'=>0,'data'=>[]];if(!self::ready())return $result;
+        $context=User::access_context($actor);$scope='1=1';$types='';$params=[];
+        if(!$context['global']){if(!$context['branch_ids'])return $result;$scope='p.branch_id IN ('.implode(',',array_map('intval',$context['branch_ids'])).')';}
+        $from=' FROM paymongo_payments p JOIN online_orders o ON o.id=p.order_id LEFT JOIN branches b ON b.id=p.branch_id';
+        $result['recordsTotal']=(int)RecipeInventory::rows('SELECT COUNT(*) n'.$from.' WHERE '.$scope)[0]['n'];
+        $search=is_string($input['search']['value']??null)?mb_substr(trim($input['search']['value']),0,100):'';
+        if($search!==''){$scope.=' AND (o.tracking_number LIKE ? OR b.name LIKE ? OR p.state LIKE ? OR p.mode LIKE ?)';$types='ssss';$params=array_fill(0,4,'%'.$search.'%');}
+        $result['recordsFiltered']=(int)RecipeInventory::rows('SELECT COUNT(*) n'.$from.' WHERE '.$scope,$types,$params)[0]['n'];
+        $columns=['o.tracking_number','b.name','p.mode','p.amount_cents','p.state','p.created_at'];$column=(int)($input['order'][0]['column']??5);$order=$columns[$column]??'p.created_at';$direction=strtolower($input['order'][0]['dir']??'desc')==='asc'?'ASC':'DESC';
+        $start=max(0,min(10000000,(int)($input['start']??0)));$length=max(1,min(100,(int)($input['length']??10)));
+        $rows=RecipeInventory::rows('SELECT p.id,p.state,p.mode,p.amount_cents,p.created_at,p.session_id,o.tracking_number,b.name branch_name'.$from.' WHERE '.$scope.' ORDER BY '.$order.' '.$direction.',p.id DESC LIMIT '.$length.' OFFSET '.$start,$types,$params);
+        foreach($rows as &$row){$row['can_check']=!empty($row['session_id'])&&$row['state']!=='paid';$row['can_expire']=$row['can_check']&&$row['state']==='pending';unset($row['session_id']);}unset($row);$result['data']=$rows;return $result;
+    }
     public static function adminPayments(){if(!self::ready())return [];return RecipeInventory::rows('SELECT p.id,p.state,p.mode,p.amount_cents,p.created_at,p.session_id,o.tracking_number,b.name branch_name FROM paymongo_payments p JOIN online_orders o ON o.id=p.order_id LEFT JOIN branches b ON b.id=p.branch_id ORDER BY p.id DESC LIMIT 30');}
     public static function reconcile($id,$actor){if((int)($_SESSION['user']['id']??0)!==(int)$actor || !User::has_permission($actor,'manage_settings'))throw new DomainException('You cannot reconcile online payments.');$p=RecipeInventory::rows('SELECT session_id FROM paymongo_payments WHERE id=?','i',[(int)$id])[0]??null;if(!$p || !$p['session_id'])throw new DomainException('No checkout session was recorded. Contact PayMongo to reconcile this attempt before another payment is accepted.');self::verify($p['session_id']);}
     public static function verifySignature($body,$signature,$secret,$mode){

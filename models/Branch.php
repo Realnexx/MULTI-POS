@@ -115,6 +115,13 @@ class Branch
     public static function create($data)
     {
         global $conn;
+        require_once __DIR__.'/User.php';
+        $actor=(int)($_SESSION['user']['id']??0);
+        if(!User::is_product_branch_admin($actor)||!User::has_permission($actor,'manage_branches'))throw new DomainException('Only authorized business owners can create branches.');
+        $owner=!User::is_superadmin($actor);
+        if($owner && !empty($data['manager_id']))throw new DomainException('Assign authorized staff after creating your branch.');
+        if($owner && !$conn->query("SHOW TABLES LIKE 'admin_branch_access'")->num_rows)throw new DomainException('Install the admin branch access migration first.');
+        if(trim($data['name']??'')==='')throw new DomainException('Branch name is required.');
         $name = $data['name'];
         $address = $data['address'];
         $phone = $data['phone'];
@@ -129,10 +136,18 @@ class Branch
         $stmt = $conn->prepare("INSERT INTO branches (name, address, phone, status, image_url, manager_id) VALUES (?, ?, ?, ?, ?, ?)");
         $stmt->bind_param("sssssi", $name, $address, $phone, $status, $image_url, $manager_id);
         
+        $conn->begin_transaction();
+        try {
         if ($stmt->execute()) {
-            return $conn->insert_id;
+            $created=(int)$conn->insert_id;
+            if($owner){
+                $grant=$conn->prepare('INSERT INTO admin_branch_access(user_id,branch_id) VALUES(?,?)');$grant->bind_param('ii',$actor,$created);$grant->execute();
+                $primary=$conn->prepare('UPDATE users SET branch_id=? WHERE id=? AND branch_id IS NULL');$primary->bind_param('ii',$created,$actor);$primary->execute();
+            }
+            $conn->commit();return $created;
         }
-        return false;
+        $conn->rollback();return false;
+        }catch(Throwable $e){$conn->rollback();throw $e;}
     }
 
     public static function deletion_validation($id, $lock=false)

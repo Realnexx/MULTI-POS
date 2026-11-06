@@ -1,6 +1,21 @@
 <?php
 // Canonical permission names used by page routes, action endpoints and the seeder.
 return [
+ 'view_branch_payment_settings'=>['View Own Branch Payment Settings','Branch Settings'],
+ 'manage_branch_appearance'=>['Configure Own Branch Settings Colors','Branch Settings'],
+ 'manage_branch_security'=>['Change Own POS PIN from Branch Settings','Branch Settings'],
+ 'export_branch_settings'=>['Export Own Branch Settings','Branch Settings'],
+ 'change_own_settings_password'=>['Change Own Password from Settings','Branch Settings'],
+
+ 'manage_branch_profile'=>['Configure Own Branch Store Profile','Branch Settings'],
+ 'manage_branch_financial'=>['Configure Own Branch Tax and Discount Rules','Branch Settings'],
+ 'manage_branch_pos'=>['Configure Own Branch Receipt Text','Branch Settings'],
+ 'view_merchant_payouts'=>['View Own Merchant Payouts and Statements','Merchant Payouts'],
+ 'request_merchant_payouts'=>['Request Withdrawals for Explicitly Owned Funds','Merchant Payouts'],
+ 'configure_merchant_payouts'=>['Configure Payout Ownership Destinations and Limits','Merchant Payouts'],
+ 'reconcile_merchant_funds'=>['Reconcile Settled Online Funds for Payout','Merchant Payouts'],
+ 'review_merchant_payouts'=>['Approve or Reject Merchant Withdrawals','Merchant Payouts'],
+ 'disburse_merchant_payouts'=>['Record and Independently Reconcile Disbursements','Merchant Payouts'],
  'use_split_payments'=>['Accept Split Cash QR Ph and Credit Payments','POS'],
  'view_customer_credit'=>['View Customer Credit Accounts and Statements','Customer Credit'],
  'create_credit_customers'=>['Create and Link Customer Credit Profiles','Customer Credit'],

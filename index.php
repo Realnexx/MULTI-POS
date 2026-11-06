@@ -184,6 +184,7 @@ switch ($route) {
 
     // Cashier POS Routes
     case 'ajax/split_payment': require __DIR__.'/ajax/split_payment.php';break;
+    case 'pos/payouts': require __DIR__.'/controllers/MerchantPayoutController.php';(new MerchantPayoutController())->index();break;
     case 'pos/credit': require __DIR__.'/controllers/CustomerCreditController.php';(new CustomerCreditController())->index();break;
     case 'pos/payments': require __DIR__.'/controllers/PaymentSecurityController.php';(new PaymentSecurityController())->index();break;
     case 'pos':

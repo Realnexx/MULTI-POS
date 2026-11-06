@@ -1,5 +1,12 @@
 <?php
 class Setting {
+    public static function branchGet($branch,$key,$default=null){
+        global $conn;
+        static $ready=null;if($ready===null)$ready=$conn->query("SHOW TABLES LIKE 'branch_settings'")->num_rows>0;
+        if($branch&&$ready){$q=$conn->prepare('SELECT setting_value FROM branch_settings WHERE branch_id=? AND setting_key=?');$q->bind_param('is',$branch,$key);$q->execute();$r=$q->get_result()->fetch_assoc();if($r)return $r['setting_value'];}
+        return self::get($key,$default);
+    }
+
     public static function get($key, $default = null) {
         global $conn;
         $stmt = $conn->prepare("SELECT setting_value FROM settings WHERE setting_key = ?");

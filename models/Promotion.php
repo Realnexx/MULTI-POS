@@ -46,7 +46,7 @@ class Promotion {
   $none=['promotion'=>null,'discount_cents'=>0,'eligible_cents'=>$eligible,'subtotal_cents'=>$subtotal];
   if(!self::ready())return $none;
   if(!is_string($code)||strlen($code)>40)throw new DomainException('Invalid promo code.');$code=strtoupper(trim($code));if($code==='')return $none;
-  if(Setting::get('discount_enabled','1')!=='1'){if($code!=='')throw new DomainException('Discounts are disabled.');return $none;}
+  if(Setting::branchGet($branch,'discount_enabled','1')!=='1'){if($code!=='')throw new DomainException('Discounts are disabled.');return $none;}
   $sql="SELECT * FROM promotions WHERE status='active' AND channel IN (?, 'both') AND starts_at<=? AND ends_at>? AND ".(preg_match('/^@OFFER:[1-9][0-9]*$/D',$code)?'id=?':'code=?').' ORDER BY id'.($lock?' FOR UPDATE':'');$now=self::now();$params=[$channel,$now,$now];$types='sss';if($code!==''){$selected=preg_match('/^@OFFER:([1-9][0-9]*)$/D',$code,$match);$params[]=$selected?(int)$match[1]:$code;$types.=$selected?'i':'s';}
   $best=$none;
   foreach(RecipeInventory::rows($sql,$types,$params) as $p){
@@ -59,7 +59,7 @@ class Promotion {
    if($p['usage_limit']!==null&&(int)$count['n']>=(int)$p['usage_limit'])continue;
    if($p['customer_limit']!==null&&(!$customer||(int)$count['customer_n']>=(int)$p['customer_limit']))continue;
    $amount=$p['discount_type']==='percent'?(int)round($base*$p['value_cents']/10000):min($base,(int)$p['value_cents']);
-   if($p['max_cents']!==null)$amount=min($amount,(int)$p['max_cents']);$cap=CheckoutPolicy::cents(Setting::get('discount_max_percent','100'));$amount=min($amount,intdiv($eligible*$cap,10000),$base);
+   if($p['max_cents']!==null)$amount=min($amount,(int)$p['max_cents']);$cap=CheckoutPolicy::cents(Setting::branchGet($branch,'discount_max_percent','100'));$amount=min($amount,intdiv($eligible*$cap,10000),$base);
    if($amount>$best['discount_cents'])$best=['promotion'=>['id'=>(int)$p['id'],'name'=>$p['name'],'code'=>$p['code'],'type'=>$p['discount_type'],'value_cents'=>(int)$p['value_cents'],'eligible_cents'=>$base],'discount_cents'=>$amount,'eligible_cents'=>$eligible,'subtotal_cents'=>$subtotal];
   }
   if($code!==''&&!$best['promotion'])throw new DomainException('Promo code is invalid, expired, exhausted, or not eligible for this cart and branch.');return $best;
@@ -77,7 +77,7 @@ class Promotion {
  public static function financial($quotes,$branch,$channel,$customer,$code='',$manual='0',$lock=false,$actor=null,$approval=null){
   $q=self::quote($quotes,$branch,$channel,$customer,$code,$lock);$amount=CheckoutPolicy::cents((string)$manual);
   if($amount){if(trim($code)!=='')throw new DomainException('A manual discount cannot be combined with a promo code.');if($actor!==null)$approval=self::assertManual($actor,$branch,$quotes,$amount,$approval,$lock);$q['promotion']=null;$q['discount_cents']=$amount;}
-  $f=CheckoutPolicy::calculate($q['subtotal_cents'],$q['eligible_cents'],number_format($q['discount_cents']/100,2,'.',''));$f['promotion']=$q['promotion'];if($amount)$f['manual_discount']=['actor'=>$actor,'approval_id'=>$approval];return $f;
+  $f=CheckoutPolicy::calculate($q['subtotal_cents'],$q['eligible_cents'],number_format($q['discount_cents']/100,2,'.',''),$branch);$f['promotion']=$q['promotion'];if($amount)$f['manual_discount']=['actor'=>$actor,'approval_id'=>$approval];return $f;
  }
  public static function redeem($f,$branch,$customer,$sale=null,$order=null){if(empty($f['promotion']))return;$now=self::now();RecipeInventory::query('INSERT INTO promotion_redemptions(promotion_id,branch_id,customer_id,sale_id,order_id,status,discount_cents,subtotal_cents,net_cents,snapshot,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)','iiiiisiiisss',[$f['promotion']['id'],$branch,$customer,$sale,$order,$sale?'completed':'reserved',$f['discount_cents'],$f['subtotal_cents'],$f['total_cents'],json_encode($f,JSON_THROW_ON_ERROR),$now,$now]);}
  public static function settle($order,$sale){if(!self::ready())return;RecipeInventory::query("UPDATE promotion_redemptions SET sale_id=?,status='completed',updated_at=? WHERE order_id=? AND status='reserved'",'isi',[$sale,self::now(),$order]);}

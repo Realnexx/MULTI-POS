@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script><?php endif; ?>
 </head>
-<body class="pos-page bg-background text-on-background font-body-md h-screen flex flex-col overflow-hidden">
+<body class="pos-page<?= !empty($branch_select_mode)?' pos-branch-selection':'' ?> bg-background text-on-background font-body-md h-screen flex flex-col overflow-hidden">
 <?php require_once __DIR__ . '/../partials/toast.php'; ?>
 <?php
 // Always resolve admin status first — needed for both the Switch button and modal data
@@ -315,6 +315,7 @@ if(!$posProfilePhoto)$posProfilePhoto=$posProfile['avatar_url']??'';
 $posProfilePhoto=$posProfilePhoto?get_user_avatar($posProfilePhoto,$posProfileName):'';
 ?>
 <!-- Top Navigation / Header -->
+<div class="pos-mobile-page-heading"><a href="<?= url('?route=dashboard') ?>"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to Dashboard</a><a href="#posOrder" class="pos-mobile-order-shortcut"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span> View order</a></div>
 <header class="pos-topbar h-20 flex items-center justify-between px-margin-desktop bg-surface border-b border-outline-variant border-opacity-35 shrink-0 z-20">
     <div class="flex items-center gap-md pos-header-primary"><button type="button" id="pos-mobile-menu-open" aria-label="Open POS menu" aria-haspopup="dialog" aria-controls="pos-mobile-menu"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
 <?php require_once __DIR__.'/../../models/OnlineOrder.php'; if(OnlineOrder::can_view($_SESSION['user']['id'])): ?>        <a class="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container text-primary text-xs font-bold text-decoration-none" href="<?= url('?route=admin/online_orders') ?>">Online Orders</a><?php endif; ?>
