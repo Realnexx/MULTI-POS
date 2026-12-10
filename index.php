@@ -268,13 +268,7 @@ switch ($route) {
         require __DIR__ . '/ajax/expense_action.php';
         break;
 
-    // Default 404 Fallback
+    case '404':
     default:
-        header("HTTP/1.0 404 Not Found");
-        echo "<div style='text-align:center; padding: 50px; font-family: sans-serif;'>
-                <h1>404 - Page Not Found</h1>
-                <p>The requested route '{$route}' does not exist.</p>
-                <a href='" . url('?route=home') . "' style='padding: 10px 20px; background: #ff4d6d; color: white; text-decoration: none; border-radius: 20px;'>Return to Homepage</a>
-              </div>";
-        break;
+        page_not_found();
 }

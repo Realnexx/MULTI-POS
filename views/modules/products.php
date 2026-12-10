@@ -464,6 +464,23 @@ ob_start();
         border-right-color: #dce7fa !important;
     }
 
+    #productsTable tbody tr td.dataTables_empty,
+    #productsTable tbody tr:hover td.dataTables_empty {
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    #productsTable tbody tr:has(td.dataTables_empty):hover {
+        transform: none !important;
+        box-shadow: none !important;
+    }
+    #productsTable .inventory-empty-icon {
+        width: 48px;
+        height: 48px;
+        color: var(--bs-primary, #008ba8);
+    }
+
     /* ── High z-index & overflow guarantees for action dropdown ── */
     #productsTable_wrapper,
     div.table-responsive,
@@ -1861,8 +1878,8 @@ ob_start();
                     paginate: { previous: '<span class="material-symbols-outlined">chevron_left</span>', next: '<span class="material-symbols-outlined">chevron_right</span>' },
                     emptyTable: `
                         <div class="text-center py-5">
-                            <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                                <span class="material-symbols-outlined fs-1 text-muted opacity-50">inventory_2</span>
+                            <div class="d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                <svg class="inventory-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v5H3zM5 8v13h14V8M9 12h6"/></svg>
                             </div>
                             <h5 class="fw-bold text-dark">No items in sight</h5>
                             <p class="text-muted small mx-auto" style="max-width: 300px;">We couldn't find any products matching your current filters or search query.</p>
@@ -1870,8 +1887,8 @@ ob_start();
                         </div>`,
                     zeroRecords: `
                         <div class="text-center py-5">
-                            <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                                <span class="material-symbols-outlined fs-1 text-muted opacity-50">search_off</span>
+                            <div class="d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                <svg class="inventory-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M8 8l5 5m0-5-5 5"/></svg>
                             </div>
                             <h5 class="fw-bold text-dark">No matching records</h5>
                             <p class="text-muted small mx-auto" style="max-width: 300px;">We couldn't find any products matching your current search or filters. Try adjusting your criteria.</p>

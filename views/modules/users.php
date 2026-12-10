@@ -10,30 +10,20 @@ ob_start();
 <div class="px-0">
     <header class="access-heading"><div class="access-title"><span class="material-symbols-outlined">group</span><div><h1>Users</h1><p>Manage staff accounts, roles and access.</p></div></div><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Add user</button></header>
 
-    <!-- Quick Stats Summary -->
-    <div class="row g-3 mb-4" id="stats-cards-container">
-        <!-- Dynamic stats cards will be injected here -->
-        <div class="col-md-4">
-            <div class="card border-0 rounded-4 shadow-sm p-3 h-100 bg-white border-start border-4 border-primary">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                        style="width: 48px; height: 48px; background: #edf2ff; color: #5d87ff;">
-                        <span class="material-symbols-outlined">group</span>
-                    </div>
-                    <div>
-                        <div class="text-muted small fw-medium">Total Users</div>
-                        <div id="total-users-count" class="h4 fw-bold mb-0 text-dark">...</div>
-                    </div>
-                </div>
-            </div>
+    <div class="users-summary" id="stats-cards-container" aria-label="Account summary" aria-live="polite">
+        <div class="users-summary-total">
+            <span class="users-summary-label">Total users</span>
+            <strong id="total-users-count" class="users-summary-number">—</strong>
+            <span class="users-summary-note">Across your accessible branches</span>
         </div>
+        <div class="users-role-summary" id="users-role-summary"></div>
     </div>
 
     <!-- Main Table Card -->
-    <div class="card border-0 rounded-4 shadow-sm bg-white">
+    <div class="card users-directory border-0 rounded-4 bg-white">
         <div class="card-header bg-white border-0 py-3 px-4">
             <div class="d-flex align-items-center justify-content-between">
-                <div><h5 class="mb-1 fw-bold text-dark">Staff directory</h5><p class="small text-muted mb-0">Find team members and manage their account access.</p></div>
+                <div class="users-directory-heading"><h2>Staff directory <span id="users-directory-count" class="users-directory-count" aria-label="Matching users">—</span></h2><p>Find team members and manage their account access.</p></div>
                 <div id="table-search-container"></div>
             </div>
         </div>
@@ -721,7 +711,7 @@ ob_start();
                                 <div class="custom-tooltip-wrapper">
                                     <button type="button" class="action-btn btn-view-profile view-user-btn" 
                                             data-id="${row.id}"
-                                            data-bs-toggle="modal" data-bs-target="#viewUserModal">
+                                            data-bs-toggle="modal" data-bs-target="#viewUserModal" aria-label="View user profile">
                                         <span class="material-symbols-outlined">visibility</span>
                                     </button>
                                     <span class="custom-tooltip">View Profile</span>
@@ -729,7 +719,7 @@ ob_start();
                                 ${row.can_manage !== false ? `<div class="custom-tooltip-wrapper">
                                     <button type="button" class="action-btn btn-edit-member edit-user-btn" 
                                             data-id="${row.id}"
-                                            data-bs-toggle="modal" data-bs-target="#editUserModal">
+                                            data-bs-toggle="modal" data-bs-target="#editUserModal" aria-label="Edit user">
                                         <span class="material-symbols-outlined">edit_note</span>
                                     </button>
                                     <span class="custom-tooltip">Edit Member</span>
@@ -738,7 +728,7 @@ ob_start();
                                 <div class="custom-tooltip-wrapper">
                                     <button type="button" class="action-btn btn-delete-member delete-user-btn" 
                                             data-id="${row.id}"
-                                            data-bs-toggle="modal" data-bs-target="#deleteUserModal">
+                                            data-bs-toggle="modal" data-bs-target="#deleteUserModal" aria-label="Remove user">
                                         <span class="material-symbols-outlined">person_remove</span>
                                     </button>
                                     <span class="custom-tooltip danger">Remove Member</span>
@@ -756,7 +746,8 @@ ob_start();
             dom: '<"users-table-body"tr><"users-table-footer"lip>',
             language: {
                 processing: '<div class="spinner-border text-primary spinner-border-sm" role="status"></div>',
-                emptyTable: '<div class="opacity-25 my-4"><span class="material-symbols-outlined" style="font-size: 48px;">person_search</span></div><p class="text-muted">No team members found.</p>'
+                emptyTable: '<div class="users-empty"><span class="material-symbols-outlined" aria-hidden="true">group</span><strong>No users yet</strong><p>Add a user to start building your team.</p></div>',
+                zeroRecords: '<div class="users-empty"><span class="material-symbols-outlined" aria-hidden="true">person_search</span><strong>No matching users</strong><p>Try another name, email address or role.</p></div>'
             },
             initComplete: function() {
                 // Move the search box to the designated container
@@ -764,12 +755,12 @@ ob_start();
                     <div class="position-relative">
                         <span class="material-symbols-outlined position-absolute top-50 start-0 translate-middle-y ms-3 text-muted" style="font-size: 18px;">search</span>
                         <input type="text" id="userSearch" aria-label="Search staff accounts" class="form-control rounded-pill ps-5 border-light bg-light small"
-                            placeholder="Search users..." style="width: 250px;">
+                            placeholder="Search name, email or role…" style="width: 250px;">
                     </div>`;
                 $('#table-search-container').html(searchHtml);
                 
                 // Re-bind search event
-                $("#userSearch").on("keyup", function() {
+                $("#userSearch").on("input", function() {
                     userDataTable.search(this.value).draw();
                 });
             },
@@ -790,48 +781,14 @@ ob_start();
 
         function refreshStats(json) {
             const info = userDataTable.page.info();
-            $("#total-users-count").text(info.recordsDisplay);
-
+            $("#total-users-count").text(info.recordsTotal);
+            $("#users-directory-count").text(info.recordsDisplay);
             if (json && json.role_counts) {
-                const container = $("#stats-cards-container");
-                // Clear existing dynamic cards but keep the first one (Total Users)
-                const totalMembersCard = container.find('.col-md-4').first();
-                container.empty().append(totalMembersCard);
-
+                const container = $("#users-role-summary").empty();
                 json.role_counts.forEach(rc => {
-                    let color = '#0288d1';
-                    let bg = '#e3f2fd';
-                    let icon = 'military_tech';
-                    let border = 'info';
-
-                    if (rc.name.toLowerCase().includes('admin')) {
-                        color = '#5d87ff';
-                        bg = '#edf2ff';
-                        icon = 'admin_panel_settings';
-                        border = 'primary';
-                    } else if (rc.name.toLowerCase().includes('cashier')) {
-                        color = '#2e7d32';
-                        bg = '#e8f5e9';
-                        icon = 'point_of_sale';
-                        border = 'success';
-                    }
-
-                    const cardHtml = `
-                        <div class="col-md-4">
-                            <div class="card border-0 rounded-4 shadow-sm p-3 h-100 bg-white border-start border-4 border-${border}">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                                        style="width: 48px; height: 48px; background: ${bg}; color: ${color};">
-                                        <span class="material-symbols-outlined">${icon}</span>
-                                    </div>
-                                    <div>
-                                        <div class="text-muted small fw-medium">${rc.name}s</div>
-                                        <div class="h4 fw-bold mb-0 text-dark">${rc.count}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>`;
-                    container.append(cardHtml);
+                    const label = String(rc.name || 'Member');
+                    const count = Number(rc.count) || 0;
+                    container.append(`<div class="users-role-total${count === 0 ? ' is-zero' : ''}"><span>${escapeHtml(label)}</span><strong>${count}</strong></div>`);
                 });
             }
         }

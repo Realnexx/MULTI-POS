@@ -51,22 +51,41 @@ function access_ajax_rules() {
  'pos_pin'=>['verify'=>'access_pos']
  ];
 }
+// Used by both page authorization and navigation so role restrictions cannot drift.
+function can_access_page($route, $userId = null) {
+ if (!is_string($route)) return false;
+ $userId = $userId ?? ($_SESSION['user']['id'] ?? 0);
+ if (!$userId) return false;
+ $rules = access_page_rules();
+ if (!isset($rules[$route]) && $route !== 'admin/start') return false;
+ $context = User::access_context($userId);
+ if (!$context['staff']) return false;
+ if ($route === 'admin/start') return true;
+ $permitted = false;
+ foreach ((array)$rules[$route] as $permission) {
+  if (User::has_permission($userId, $permission)) { $permitted = true; break; }
+ }
+ if (!$permitted) return false;
+ if (!$context['global'] && !$context['branch_id'] && !($route === 'admin/branches' && $context['admin'])) return false;
+ if (in_array($route, ['admin/roles','admin/permissions/data','admin/pricing','admin/demo_requests','admin/demo_requests/data','admin/cms','admin/monitoring'], true) && !User::is_superadmin($userId)) return false;
+ if ($route === 'admin/settings' && !User::is_product_branch_admin($userId)) return false;
+ if (strpos($route, 'admin/branches') === 0 && !User::can_select_branch($userId)) return false;
+ return true;
+}
 function authorize_page($route) {
  if(!is_string($route)) access_denied('Invalid route.',400);
  if ($route === 'admin/start') {
   require_login();
   $context = User::access_context($_SESSION['user']['id']);
-  if (!$context['staff']) access_denied();
+  if (!can_access_page($route)) access_denied();
   foreach (['role','branch','branch_id'] as $key) $_SESSION['user'][$key] = $context[$key];
   return;
  }
  $rules=access_page_rules();
  if(isset($rules[$route])) {
   require_permissions((array)$rules[$route]);
+  if (!can_access_page($route)) access_denied();
   enforce_branch_context($route==='admin/branches');
-  if (in_array($route,['admin/roles','admin/permissions/data','admin/pricing','admin/demo_requests','admin/demo_requests/data','admin/cms','admin/monitoring'],true) && !User::is_superadmin($_SESSION['user']['id'])) access_denied('Only Superadmin can access shared system administration.');
-  if($route==='admin/settings' && !User::is_product_branch_admin($_SESSION['user']['id']))access_denied('Only Admin and Superadmin can manage settings.');
-  if (strpos($route, 'admin/branches') === 0 && !User::can_select_branch($_SESSION['user']['id'])) access_denied('Only Admin and Superadmin can manage branches.');
   if($_SERVER['REQUEST_METHOD']==='POST') enforce_csrf();
   if($route==='pos/history/update_status') require_write_request();
  } elseif(preg_match('~^(admin/|inventory/|pos/)~',$route) && strpos($route,'ajax/')!==0) {

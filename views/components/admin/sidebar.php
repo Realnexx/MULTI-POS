@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../models/User.php';
 require_once __DIR__ . '/../../../models/Setting.php';
+require_once __DIR__ . '/../../../middleware/access_policy.php';
 
 $user_id = $_SESSION['user']['id'] ?? 0;
 $route = $_GET['route'] ?? 'dashboard';
@@ -13,20 +14,20 @@ $sidebar_store_name = $sidebar_settings['store_name'] ?? 'Stacey Halo Halo';
 $sidebar_logo = $sidebar_settings['store_logo'] ?? 'assets/img/logo.png';
 
 // Permissions
-$can_view_dashboard = User::has_permission($user_id, 'view_dashboard');
-$can_view_reports   = User::has_permission($user_id, 'view_reports');
-$can_access_pos     = User::has_permission($user_id, 'access_pos');
-$can_customer_credit = User::has_permission($user_id, 'view_customer_credit');
-$can_manage_inv     = User::has_permission($user_id, 'manage_inventory');
-$can_view_product   = User::has_permission($user_id, 'view_product');
-$can_edit_product   = User::has_permission($user_id, 'edit_product');
-$can_manage_users   = User::has_permission($user_id, 'manage_users');
-$can_manage_roles   = (User::is_superadmin($user_id) && User::has_permission($user_id, 'manage_roles'));
-$can_manage_settings= (User::is_product_branch_admin($user_id) && User::has_permission($user_id, 'manage_settings'));
-$can_manage_branches = User::has_permission($user_id, 'manage_branches') && User::can_select_branch($user_id);
-$can_manage_expenses = User::has_permission($user_id, 'manage_expenses');
-$can_view_logs = User::has_permission($user_id, 'view_activity_logs');
-$can_manage_website = (User::is_superadmin($user_id) && User::has_permission($user_id, 'access_website_admin'));
+$can_view_dashboard = can_access_page('dashboard', $user_id);
+$can_view_reports = can_access_page('admin/reports', $user_id);
+$can_access_pos = can_access_page('pos', $user_id);
+$can_customer_credit = can_access_page('pos/credit', $user_id);
+$can_manage_inv = can_access_page('inventory/logs', $user_id);
+$can_view_product = can_access_page('inventory/products', $user_id);
+$can_edit_product = can_access_page('inventory/categories', $user_id);
+$can_manage_users = can_access_page('admin/users', $user_id);
+$can_manage_roles = can_access_page('admin/roles', $user_id);
+$can_manage_settings = can_access_page('admin/settings', $user_id);
+$can_manage_branches = can_access_page('admin/branches', $user_id);
+$can_manage_expenses = can_access_page('admin/expenses', $user_id);
+$can_view_logs = can_access_page('admin/activity_logs', $user_id);
+$can_manage_website = can_access_page('admin/cms', $user_id);
 ?>
 
 <aside class="left-sidebar staff-sidebar" aria-label="Main navigation">
@@ -103,17 +104,17 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
 
         <?php endif; ?>
 
-        <?php require_once __DIR__.'/../../../models/OnlineOrder.php'; if(OnlineOrder::can_view($user_id)): ?>
+        <?php if (can_access_page('admin/online_orders', $user_id)): ?>
         <li class="sidebar-item"><a class="sidebar-link <?= $route === 'admin/online_orders' ? 'active' : '' ?>" href="<?= url('?route=admin/online_orders') ?>"><iconify-icon icon="solar:bag-4-line-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Online Orders</span></a></li>
         <?php endif; ?>
         <?php if ($can_customer_credit): ?>
         <li class="sidebar-item <?= $route === 'pos/credit' ? 'selected' : '' ?>"><a class="sidebar-link primary-hover-bg <?= $route === 'pos/credit' ? 'active' : '' ?>" href="<?= url('?route=pos/credit') ?>"><iconify-icon icon="solar:wallet-money-bold-duotone" class="fs-6" aria-hidden="true"></iconify-icon><span class="hide-menu">Customer Credit / Utang</span></a></li>
         <?php endif; ?>
-        <?php if(User::has_permission($user_id,'view_merchant_payouts')): ?>
+        <?php if(can_access_page('pos/payouts', $user_id)): ?>
         <li class="sidebar-item"><a class="sidebar-link <?= $route==='pos/payouts'?'active':'' ?>" href="<?= url('?route=pos/payouts') ?>"><iconify-icon icon="solar:card-send-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Merchant Payouts</span></a></li>
         <?php endif; ?>
         <!-- INVENTORY & FINANCE -->
-        <?php $canShift=false; foreach (['manage_cashier_schedules','view_own_shifts','open_cash_shift','close_cash_shift','cash_drawer_movements','view_cash_shifts','manage_cash_shifts','approve_cash_shifts','manage_registers','view_shift_reports'] as $shiftPermission) if (User::has_permission($user_id,$shiftPermission)) $canShift=true; if ($canShift): ?>
+        <?php $canShift = can_access_page('pos/shifts', $user_id); if ($canShift): ?>
         <li class="sidebar-item <?= $route==='pos/shifts'?'selected':'' ?>"><a class="sidebar-link primary-hover-bg" href="<?= url('?route=pos/shifts') ?>"><iconify-icon icon="solar:wallet-money-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Cashier Shifts</span></a></li>
         <?php endif; ?>
         <li class="nav-small-cap">
@@ -129,7 +130,7 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
           </a>
         </li>
         <?php endif; ?>
-        <?php if(User::has_permission($user_id,'view_recipes')): ?>
+        <?php if(can_access_page('inventory/recipes', $user_id)): ?>
         <li class="sidebar-item <?= $route === 'inventory/recipes' ? 'selected' : '' ?>">
           <a class="sidebar-link primary-hover-bg <?= $route === 'inventory/recipes' ? 'active' : '' ?>" href="<?= url('?route=inventory/recipes') ?>" aria-expanded="false">
             <iconify-icon icon="solar:clipboard-list-line-duotone" class="fs-6"></iconify-icon>
@@ -138,16 +139,16 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
         </li>
         <?php endif; ?>
 
-        <?php if (User::has_permission($user_id,'view_suppliers') || User::has_permission($user_id,'manage_suppliers')): ?>
+        <?php if (can_access_page('inventory/suppliers', $user_id)): ?>
         <li class="sidebar-item <?= $route==='inventory/suppliers'?'selected':'' ?>"><a class="sidebar-link primary-hover-bg" href="<?= url('?route=inventory/suppliers') ?>"><iconify-icon icon="solar:users-group-rounded-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Suppliers</span></a></li>
         <?php endif; ?>
-        <?php if (User::has_permission($user_id,'view_purchase_orders') || User::has_permission($user_id,'create_purchase_orders') || User::has_permission($user_id,'approve_purchase_orders') || User::has_permission($user_id,'receive_purchases') || User::has_permission($user_id,'return_purchases')): ?>
+        <?php if (can_access_page('inventory/purchases', $user_id)): ?>
         <li class="sidebar-item <?= $route==='inventory/purchases'?'selected':'' ?>"><a class="sidebar-link primary-hover-bg" href="<?= url('?route=inventory/purchases') ?>"><iconify-icon icon="solar:bag-check-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Purchase Orders</span></a></li>
         <?php endif; ?>
-        <?php if (User::has_permission($user_id,'view_purchase_reports')): ?>
+        <?php if (can_access_page('inventory/purchase_reports', $user_id)): ?>
         <li class="sidebar-item <?= $route==='inventory/purchase_reports'?'selected':'' ?>"><a class="sidebar-link primary-hover-bg" href="<?= url('?route=inventory/purchase_reports') ?>"><iconify-icon icon="solar:chart-square-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Purchasing Reports</span></a></li>
         <?php endif; ?>
-        <?php if (User::has_permission($user_id,'transfer_products') || User::has_permission($user_id,'approve_stock_transfers') || User::has_permission($user_id,'receive_stock_transfers') || User::has_permission($user_id,'view_stock_transfers')): ?>
+        <?php if (can_access_page('inventory/transfers', $user_id)): ?>
         <li class="sidebar-item <?= $route === 'inventory/transfers' ? 'selected' : '' ?>"><a class="sidebar-link primary-hover-bg" href="<?= url('?route=inventory/transfers') ?>"><iconify-icon icon="solar:transfer-horizontal-bold-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Stock Transfers</span></a></li>
         <?php endif; ?>
         <?php if ($can_edit_product): ?>
@@ -186,9 +187,9 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
         </li>
         <?php endif; ?>
 
-        <?php if ((User::has_permission($user_id,'view_promotions')||User::has_permission($user_id,'approve_discount_overrides')||User::has_permission($user_id,'view_promotion_reports'))): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/promotions') ?>"><iconify-icon icon="solar:ticket-sale-linear" class="fs-6"></iconify-icon><span class="hide-menu">Promos &amp; Discounts</span></a></li><?php endif; ?>
-        <?php if (User::has_permission($user_id,'view_pricing_tiers')): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/pricing') ?>"><iconify-icon icon="solar:tag-price-linear" class="fs-6"></iconify-icon><span class="hide-menu">Pricing Tiers</span></a></li><?php endif; ?>
-        <?php if (User::has_permission($user_id,'view_demo_requests')): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/demo_requests') ?>"><iconify-icon icon="solar:clipboard-list-linear" class="fs-6"></iconify-icon><span class="hide-menu">Demo Requests</span></a></li><?php endif; ?>
+        <?php if (can_access_page('admin/promotions', $user_id)): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/promotions') ?>"><iconify-icon icon="solar:ticket-sale-linear" class="fs-6"></iconify-icon><span class="hide-menu">Promos &amp; Discounts</span></a></li><?php endif; ?>
+        <?php if (can_access_page('admin/pricing', $user_id)): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/pricing') ?>"><iconify-icon icon="solar:tag-price-linear" class="fs-6"></iconify-icon><span class="hide-menu">Pricing Tiers</span></a></li><?php endif; ?>
+        <?php if (can_access_page('admin/demo_requests', $user_id)): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/demo_requests') ?>"><iconify-icon icon="solar:clipboard-list-linear" class="fs-6"></iconify-icon><span class="hide-menu">Demo Requests</span></a></li><?php endif; ?>
         <?php if ($can_manage_website): ?><li class="sidebar-item"><a class="sidebar-link" href="<?= url('?route=admin/cms') ?>"><iconify-icon icon="solar:global-linear" class="fs-6"></iconify-icon><span class="hide-menu">Website Content</span></a></li><?php endif; ?>
         <!-- ADMINISTRATION & HR -->
         <?php if ($can_manage_users || $can_manage_roles || $can_view_logs): ?>
@@ -240,7 +241,7 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
         </li>
         <?php endif; ?>
 
-        <?php if(User::has_permission($user_id,'view_monitoring')): ?>
+        <?php if(can_access_page('admin/monitoring', $user_id)): ?>
         <li class="sidebar-item"><a href="<?= url('?route=admin/monitoring') ?>" class="sidebar-link <?= $route==='admin/monitoring'?'active':'' ?>"><iconify-icon icon="solar:chart-2-line-duotone" class="fs-6"></iconify-icon><span class="hide-menu">Page &amp; Security Monitoring</span></a></li>
         <?php endif; ?>
 
@@ -257,16 +258,16 @@ $can_manage_website = (User::is_superadmin($user_id) && User::has_permission($us
 
 <?php
 // Build permission-checked navigation catalog for Mobile / Tablet / iPad Bottom Nav (5 primary links + 6th "More" page link)
-$can_online_orders = class_exists('OnlineOrder') && OnlineOrder::can_view($user_id);
-$can_recipes       = User::has_permission($user_id, 'view_recipes');
-$can_suppliers     = User::has_permission($user_id, 'view_suppliers') || User::has_permission($user_id, 'manage_suppliers');
-$can_purchases     = User::has_permission($user_id, 'view_purchase_orders') || User::has_permission($user_id, 'create_purchase_orders') || User::has_permission($user_id, 'approve_purchase_orders') || User::has_permission($user_id, 'receive_purchases') || User::has_permission($user_id, 'return_purchases');
-$can_purch_reports = User::has_permission($user_id, 'view_purchase_reports');
-$can_transfers     = User::has_permission($user_id, 'transfer_products') || User::has_permission($user_id, 'approve_stock_transfers') || User::has_permission($user_id, 'receive_stock_transfers') || User::has_permission($user_id, 'view_stock_transfers');
-$can_promotions    = User::has_permission($user_id, 'view_promotions') || User::has_permission($user_id, 'approve_discount_overrides') || User::has_permission($user_id, 'view_promotion_reports');
-$can_pricing       = User::has_permission($user_id, 'view_pricing_tiers');
-$can_demo_req      = User::has_permission($user_id, 'view_demo_requests');
-$can_monitoring    = User::has_permission($user_id, 'view_monitoring');
+$can_online_orders = can_access_page('admin/online_orders', $user_id);
+$can_recipes = can_access_page('inventory/recipes', $user_id);
+$can_suppliers = can_access_page('inventory/suppliers', $user_id);
+$can_purchases = can_access_page('inventory/purchases', $user_id);
+$can_purch_reports = can_access_page('inventory/purchase_reports', $user_id);
+$can_transfers = can_access_page('inventory/transfers', $user_id);
+$can_promotions = can_access_page('admin/promotions', $user_id);
+$can_pricing = can_access_page('admin/pricing', $user_id);
+$can_demo_req = can_access_page('admin/demo_requests', $user_id);
+$can_monitoring = can_access_page('admin/monitoring', $user_id);
 
 $all_nav_catalog = [
     [
@@ -325,7 +326,7 @@ $all_nav_catalog = [
         'allow' => $can_online_orders,
     ],
     [
-        'route' => 'pos/payouts', 'short'=>'Payouts', 'title'=>'Merchant Payouts', 'desc'=>'Withdrawals, settlements & history', 'icon'=>'solar:card-send-bold-duotone', 'group'=>'Store Operations', 'allow'=>User::has_permission($user_id,'view_merchant_payouts'),
+        'route' => 'pos/payouts', 'short'=>'Payouts', 'title'=>'Merchant Payouts', 'desc'=>'Withdrawals, settlements & history', 'icon'=>'solar:card-send-bold-duotone', 'group'=>'Store Operations', 'allow'=>can_access_page('pos/payouts', $user_id),
     ],
     [
         'route' => 'pos/credit',
@@ -509,7 +510,7 @@ $all_nav_catalog = [
     ],
 ];
 
-$permitted_nav_items = array_values(array_filter($all_nav_catalog, static fn($item) => !empty($item['allow'])));
+$permitted_nav_items = array_values(array_filter($all_nav_catalog, static fn($item) => can_access_page($item['route'], $user_id)));
 
 // Extract POS for center Floating Action Button (FAB) & exclude Orders (pos/history) from bottom nav so it lives in More
 $pos_fab_item = null;
@@ -631,7 +632,7 @@ foreach ($more_nav_items as $nav_item) {
           <p class="admin-more-subtitle">More Modules &middot; <?= count($more_nav_items) ?> Available</p>
         </div>
       </div>
-      <a href="<?= url('?route=dashboard') ?>" class="admin-more-close-btn" id="adminMorePageClose" aria-label="Back to dashboard">
+      <a href="<?= url($can_view_dashboard ? '?route=dashboard' : '?route=home') ?>" class="admin-more-close-btn" id="adminMorePageClose" aria-label="Close navigation">
         <i class="ti ti-arrow-left"></i>
         <span>Back</span>
       </a>
