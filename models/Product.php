@@ -25,7 +25,7 @@ class Product
         require_once __DIR__ . '/User.php';
         $sql="SELECT id,name,unit_type,cost_price,branch_id FROM products WHERE (is_ingredient=1 OR product_type='ingredient') AND status='active' AND product_type!='recipe'";
         if (!User::has_all_branch_access($_SESSION['user']['id'] ?? 0)) {
-            return RecipeInventory::rows($sql . ' AND (branch_id IS NULL OR branch_id = ?) ORDER BY name','i',[$_SESSION['user']['branch_id'] ?? null]);
+            return RecipeInventory::rows($sql . ' AND branch_id = ? ORDER BY name','i',[User::scoped_branch()]);
         }
         return RecipeInventory::rows($sql . ' ORDER BY name');
     }
@@ -62,7 +62,7 @@ class Product
         }
 
         if ($branch_id) {
-            $sql .= " AND (p.branch_id IS NULL OR p.branch_id = ?)";
+            $sql .= " AND p.branch_id = ?";
             $params[] = $branch_id;
             $types .= "i";
         }
@@ -124,7 +124,7 @@ class Product
         if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $ctx=User::access_context($_SESSION['user']['id']); if($ctx['staff']&&!$ctx['global']) $branch_id=User::scoped_branch($branch_id); }
 
         global $conn;
-        $branch_join = $branch_id ? "AND (p.branch_id IS NULL OR p.branch_id = " . intval($branch_id) . ")" : "";
+        $branch_join = $branch_id ? "AND p.branch_id = " . intval($branch_id) : "";
         $sellable_join = $sellable_only ? "AND p.is_sellable = 1 AND p.product_type != 'ingredient'" : "";
         $nonempty = $sellable_only ? "HAVING COUNT(p.id) > 0" : "";
         $query = "SELECT c.*, COUNT(p.id) as product_count FROM categories c LEFT JOIN products p ON c.id = p.category_id AND p.status = 'active' $sellable_join $branch_join GROUP BY c.id $nonempty ORDER BY c.name ASC";
@@ -133,8 +133,9 @@ class Product
 
     public static function get_product_type_counts($branch_id = null, $sellable_only = false)
     {
+        if (!empty($_SESSION['user']['id'])) { require_once __DIR__.'/User.php'; $ctx=User::access_context($_SESSION['user']['id']); if($ctx['staff']&&!$ctx['global']) $branch_id=User::scoped_branch($branch_id); }
         global $conn;
-        $branch_filter = $branch_id ? "AND (p.branch_id IS NULL OR p.branch_id = " . intval($branch_id) . ")" : "";
+        $branch_filter = $branch_id ? "AND p.branch_id = " . intval($branch_id) : "";
         $sellable_filter = $sellable_only ? "AND p.status = 'active' AND p.is_sellable = 1 AND p.product_type != 'ingredient'" : "";
         $query = "SELECT p.product_type, COUNT(*) as count FROM products p WHERE p.product_type IS NOT NULL AND p.product_type != '' $sellable_filter $branch_filter GROUP BY p.product_type";
         $result = $conn->query($query);
@@ -702,7 +703,8 @@ class Product
         $branch_id=(!$branch_id && User::has_all_branch_access($_SESSION['user']['id'] ?? 0)) ? null : RecipeInventory::branch($branch_id);
         $sql="SELECT p.*,c.name category_name,b.name branch_name,(SELECT COALESCE(SUM(pb.quantity),0) FROM product_batches pb WHERE pb.product_id=p.id AND pb.status='active' AND pb.quantity>0 AND (pb.expiry_date IS NULL OR pb.expiry_date>=".RecipeInventory::expiryDateSql().")) all_physical_stock FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN branches b ON b.id=p.branch_id WHERE 1=1";
         $params=[]; $types='';
-        if ($branch_id !== null) { $sql.=' AND (p.branch_id IS NULL OR p.branch_id=?)'; $params[]=$branch_id; $types.='i'; }
+        // Shared legacy/demo products remain in the all-branches catalog until explicitly assigned.
+        if ($branch_id !== null) { $sql.=' AND p.branch_id=?'; $params[]=$branch_id; $types.='i'; }
         if ($category_id) { $sql.=' AND p.category_id=?'; $params[]=$category_id; $types.='i'; }
         if ($search !== '') {
             $sql.=' AND (p.name LIKE ? OR p.description LIKE ? OR p.sku LIKE ? OR p.barcode LIKE ?)';
