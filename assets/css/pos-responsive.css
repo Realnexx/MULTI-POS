@@ -273,8 +273,9 @@ body.pos-page .pos-order-type-switch button[aria-pressed="false"]:hover{backgrou
 body.pos-page .pos-order-type-switch button:focus-visible{outline:3px solid #78cfe1;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){body.pos-page .pos-order-type-switch button{transition:none}}
 /* Uniform catalog tiles: package details remain in Active Order and receipts. */
-body.pos-page .pos-catalog .product-grid-scroll{align-items:stretch;grid-auto-rows:1fr}
-body.pos-page .pos-catalog .product-card{display:flex;flex-direction:column;height:100%;min-height:0}
+body.pos-page .pos-catalog .product-grid-scroll{align-items:stretch;align-content:start;grid-auto-rows:max-content}
+body.pos-page .pos-catalog .product-card{display:flex;flex-direction:column;height:100%;min-height:0;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+body.pos-page .pos-catalog .product-card:hover{border-color:#008ba8!important;box-shadow:0 8px 20px rgba(0,139,168,0.12)!important}
 body.pos-page .pos-catalog .product-card>div:first-child{flex:0 0 auto}
 body.pos-page .pos-catalog .product-card>.p-3{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}
 body.pos-page .pos-catalog .product-card h3{height:2.8em;min-height:2.8em;margin-bottom:8px;flex:0 0 auto;overflow:hidden}
