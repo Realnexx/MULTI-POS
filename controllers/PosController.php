@@ -73,9 +73,22 @@ class PosController {
         try { CashierSchedule::assertAccess((int)$_SESSION['user']['id'],(int)($_SESSION['pos_branch_id'] ?? 0)); }
         catch (DomainException $e) {
             unset($_SESSION['pos_pin_verified'],$_SESSION['pos_entry_grant']);
+            if ($is_admin) {
+                unset($_SESSION['pos_branch_id']);
+            }
             http_response_code(403);
             $status = 403;
             $message = $e->getMessage();
+            $extra_actions = [];
+            if ($is_admin) {
+                $extra_actions[] = ['href' => url('?route=pos&reset_branch=1'), 'label' => 'Choose another branch'];
+            }
+            foreach (['view_own_shifts', 'close_cash_shift', 'view_cash_shifts', 'manage_cash_shifts'] as $shiftPerm) {
+                if (User::has_permission($_SESSION['user']['id'], $shiftPerm)) {
+                    $extra_actions[] = ['href' => url('?route=pos/shifts'), 'label' => 'Cashier shifts & drawers'];
+                    break;
+                }
+            }
             require __DIR__ . '/../views/errors/access_denied.php';
             exit;
         }

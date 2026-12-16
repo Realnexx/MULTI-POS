@@ -8,6 +8,16 @@ $heading = $status === 419 ? 'Please refresh this page' : ($status === 401 ? 'Pl
 <p class="eyebrow">ACCOUNT ACCESS · <?= (int)$status ?></p><h1><?= htmlspecialchars($heading) ?></h1>
 <p class="message"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></p>
 <div class="help">If you need access, ask your administrator to check your permissions and assigned branch.</div>
-<div class="actions"><a class="primary" href="<?= url('?route=' . $destination) ?>"><?= $destination === 'login' ? 'Sign in' : 'Go to my home page' ?></a><a href="<?= url('?route=home') ?>">Visit website</a></div>
+<div class="actions">
+  <?php if (!empty($extra_actions) && is_array($extra_actions)): ?>
+    <?php foreach ($extra_actions as $idx => $act): ?>
+      <a class="<?= $idx === 0 ? 'primary' : '' ?>" href="<?= htmlspecialchars($act['href'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($act['label'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php endforeach; ?>
+    <a href="<?= url('?route=' . $destination) ?>"><?= $destination === 'login' ? 'Sign in' : 'Go to my home page' ?></a>
+  <?php else: ?>
+    <a class="primary" href="<?= url('?route=' . $destination) ?>"><?= $destination === 'login' ? 'Sign in' : 'Go to my home page' ?></a>
+    <a href="<?= url('?route=home') ?>">Visit website</a>
+  <?php endif; ?>
+</div>
 <p class="footnote">Your account settings keep each branch’s information secure.</p>
 </main></body></html>
