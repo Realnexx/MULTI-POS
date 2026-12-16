@@ -256,49 +256,57 @@ document.addEventListener('DOMContentLoaded',()=>{
 <?php require_once __DIR__ . '/../partials/toast.php'; ?>
 <?php
 // Always resolve admin status first — needed for both the Switch button and modal data
-$layout_is_admin = User::has_all_branch_access($_SESSION['user']['id']);
+$layout_is_admin = User::can_select_branch($_SESSION['user']['id']);
 if (!isset($branches)) {
     $branches = [];
     if ($layout_is_admin) {
         require_once __DIR__ . '/../../models/Branch.php';
-        $branches = Branch::get_all_active();
+        $branches = Branch::for_current_user();
     }
 }
+$active_modal_branch_id = (int)($_SESSION['pos_branch_id'] ?? 0);
 ?>
 
 <!-- ═══ BRANCH SELECTION MODAL ══════════════════════════════════════════════ -->
-<div id="branchModal">
-    <div id="branchModalInner">
-        <?php if (!empty($_SESSION['pos_branch_id'])): ?>
-        <button onclick="closeBranchModal()"
-                style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:none;background:#f3f4f5;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-            <span class="material-symbols-outlined" style="font-size:18px;color:#5a4042;">close</span>
+<div id="branchModal" onclick="if(event.target===this && <?= $active_modal_branch_id > 0 ? 'true' : 'false' ?>)closeBranchModal()">
+    <div id="branchModalInner" style="padding:32px 26px;">
+        <?php if ($active_modal_branch_id > 0): ?>
+        <button type="button" onclick="closeBranchModal()" aria-label="Close branch selector"
+                style="position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid #d9e5ec;background:#f8fafc;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#475569;">
+            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
         </button>
         <?php endif; ?>
 
-        <div style="width:72px;height:72px;background:#fff0f1;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;border:2px solid #ffb2b8;">
-            <span class="material-symbols-outlined" style="font-size:36px;color:#b60e3d;">hub</span>
+        <div style="width:62px;height:62px;background:#ddf5fa;border-radius:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;border:1px solid #b5e7f2;color:#008ba8;">
+            <span class="material-symbols-outlined" style="font-size:32px;">hub</span>
         </div>
 
-        <h3 style="font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px;color:#191c1d;">Select POS Station</h3>
-        <p style="font-size:13px;color:#5a4042;margin:0 0 28px;">Choose a branch to initialize the point-of-sale terminal for this session.</p>
+        <h3 style="font-size:20px;font-weight:800;letter-spacing:-0.02em;margin:0 0 6px;color:#191c1d;">Switch POS Terminal</h3>
+        <p style="font-size:13px;color:#627486;margin:0 0 22px;">Choose an active branch to initialize or switch your POS session.</p>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;max-height:380px;overflow-y:auto;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;max-height:380px;overflow-y:auto;padding:2px;">
             <?php if (empty($branches)): ?>
-                <div style="grid-column:1/-1;padding:40px 0;opacity:.6;">
-                    <span class="material-symbols-outlined" style="font-size:36px;display:block;margin-bottom:8px;">warning</span>
-                    <p style="font-size:12px;font-weight:700;margin:0;">No active branches found.</p>
+                <div style="grid-column:1/-1;padding:36px 0;color:#627486;">
+                    <span class="material-symbols-outlined" style="font-size:36px;display:block;margin-bottom:8px;color:#d97706;">warning</span>
+                    <p style="font-size:13px;font-weight:700;margin:0;">No active branches found.</p>
                 </div>
             <?php else: ?>
-                <?php foreach ($branches as $branch): ?>
-                    <a href="<?= url('?route=pos&select_branch=' . (int)$branch['id']) ?>" style="text-decoration:none;">
-                        <div style="padding:20px 12px;border-radius:14px;background:#f8f9fa;border:2px solid #e2bec0;text-align:center;transition:all .2s;cursor:pointer;"
-                             onmouseover="this.style.borderColor='#b60e3d';this.style.background='#fff0f1';"
-                             onmouseout="this.style.borderColor='#e2bec0';this.style.background='#f8f9fa';">
-                            <span class="material-symbols-outlined" style="font-size:26px;color:#b60e3d;display:block;margin-bottom:6px;">storefront</span>
-                            <h4 style="font-size:13px;font-weight:700;color:#191c1d;margin:0 0 3px;"><?= htmlspecialchars($branch['name']) ?></h4>
-                            <p style="font-size:9px;color:#5a4042;text-transform:uppercase;letter-spacing:.1em;margin:0;">Activate Terminal</p>
+                <?php foreach ($branches as $branch):
+                    $isCurrentBranch = ((int)$branch['id'] === $active_modal_branch_id);
+                ?>
+                    <a href="<?= url('?route=pos&select_branch=' . (int)$branch['id']) ?>"
+                       class="pos-modal-branch-card<?= $isCurrentBranch ? ' is-current' : '' ?>"
+                       style="display:flex;flex-direction:column;align-items:center;text-decoration:none;padding:18px 14px;border-radius:16px;background:<?= $isCurrentBranch ? '#eef9fc' : '#f8fafc' ?>;border:2px solid <?= $isCurrentBranch ? '#008ba8' : '#dde7ee' ?>;text-align:center;transition:all .18s ease;cursor:pointer;position:relative;">
+                        <?php if ($isCurrentBranch): ?>
+                            <span style="position:absolute;top:8px;right:8px;padding:2px 8px;border-radius:999px;background:#008ba8;color:#fff;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;">Active</span>
+                        <?php endif; ?>
+                        <div style="width:44px;height:44px;border-radius:12px;background:<?= $isCurrentBranch ? '#008ba8' : '#ddf5fa' ?>;color:<?= $isCurrentBranch ? '#fff' : '#008ba8' ?>;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">
+                            <span class="material-symbols-outlined" style="font-size:24px;">storefront</span>
                         </div>
+                        <h4 style="font-size:13px;font-weight:700;color:#191c1d;margin:0 0 4px;line-height:1.3;"><?= htmlspecialchars($branch['name']) ?></h4>
+                        <p style="font-size:10px;color:#007d99;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0;">
+                            <?= $isCurrentBranch ? 'Current Terminal' : 'Launch POS' ?>
+                        </p>
                     </a>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -313,19 +321,28 @@ $posProfileName=$posProfile['name']??($_SESSION['user']['name']??'');
 $posProfilePhoto=$posProfile['image']??'';
 if(!$posProfilePhoto)$posProfilePhoto=$posProfile['avatar_url']??'';
 $posProfilePhoto=$posProfilePhoto?get_user_avatar($posProfilePhoto,$posProfileName):'';
+$posCanDashboard = User::has_permission($_SESSION['user']['id'], 'view_dashboard');
+$posBackRoute = $posCanDashboard ? 'dashboard' : User::landing_route($_SESSION['user']['id']);
+$posBackLabel = $posCanDashboard ? 'Back to Dashboard' : 'Workspace';
 ?>
 <!-- Top Navigation / Header -->
-<div class="pos-mobile-page-heading"><a href="<?= url('?route=dashboard') ?>"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to Dashboard</a><a href="#posOrder" class="pos-mobile-order-shortcut"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span> View order</a></div>
+<div class="pos-mobile-page-heading"><a href="<?= url('?route=' . $posBackRoute) ?>"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <?= htmlspecialchars($posBackLabel) ?></a><?php if (empty($branch_select_mode)): ?><a href="#posOrder" class="pos-mobile-order-shortcut"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span> View order</a><?php endif; ?></div>
 <header class="pos-topbar h-20 flex items-center justify-between px-margin-desktop bg-surface border-b border-outline-variant border-opacity-35 shrink-0 z-20">
-    <div class="flex items-center gap-md pos-header-primary"><button type="button" id="pos-mobile-menu-open" aria-label="Open POS menu" aria-haspopup="dialog" aria-controls="pos-mobile-menu"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
-<?php require_once __DIR__.'/../../models/OnlineOrder.php'; if(OnlineOrder::can_view($_SESSION['user']['id'])): ?>        <a class="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container text-primary text-xs font-bold text-decoration-none" href="<?= url('?route=admin/online_orders') ?>">Online Orders</a><?php endif; ?>
-        <?php if(User::has_permission($_SESSION['user']['id'],'view_dashboard')): ?><a class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container hover:bg-primary-fixed text-primary font-bold text-xs text-decoration-none transition-all duration-300 border border-outline-variant border-opacity-25 shadow-xs cursor-pointer" href="<?= url('?route=dashboard') ?>">
+    <div class="flex items-center gap-md pos-header-primary"><?php if (empty($branch_select_mode)): ?><button type="button" id="pos-mobile-menu-open" aria-label="Open POS menu" aria-haspopup="dialog" aria-controls="pos-mobile-menu"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button><?php endif; ?>
+<?php require_once __DIR__.'/../../models/OnlineOrder.php'; if(empty($branch_select_mode) && OnlineOrder::can_view($_SESSION['user']['id'])): ?>        <a class="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container text-primary text-xs font-bold text-decoration-none" href="<?= url('?route=admin/online_orders') ?>">Online Orders</a><?php endif; ?>
+        <?php if($posCanDashboard): ?><a class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container hover:bg-primary-fixed text-primary font-bold text-xs text-decoration-none transition-all duration-300 border border-outline-variant border-opacity-25 shadow-xs cursor-pointer" href="<?= url('?route=dashboard') ?>">
             <span class="material-symbols-outlined text-[16px] font-bold">arrow_back</span>
             <span>Dashboard</span>
         </a><?php endif; ?>
         <div class="flex flex-col pos-header-brand">
             <h1 class="font-bold text-lg text-primary leading-tight m-0 font-headline-md"><?= htmlspecialchars($store_name ?? 'Stacey Halu') ?></h1>
             <div class="flex items-center gap-1.5 mt-0.5">
+                <?php if (!empty($branch_select_mode)): ?>
+                    <div class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/5 border border-primary/10">
+                        <span class="material-symbols-outlined text-[12px] text-primary font-bold">hub</span>
+                        <span class="font-label-sm text-[9px] text-on-surface-variant font-bold uppercase tracking-widest">Terminal Selection</span>
+                    </div>
+                <?php else: ?>
                 <?php
                 $branch_name = 'Main Station';
                 if (!empty($_SESSION['pos_branch_id'])) {
@@ -347,6 +364,7 @@ $posProfilePhoto=$posProfilePhoto?get_user_avatar($posProfilePhoto,$posProfileNa
                         <span class="font-label-sm text-[9px] font-bold uppercase tracking-widest">Switch</span>
                     </button>
                 <?php endif; ?>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -356,12 +374,15 @@ $posProfilePhoto=$posProfilePhoto?get_user_avatar($posProfilePhoto,$posProfileNa
         <div class="hidden lg:flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant border-opacity-35 text-on-surface-variant font-label-md text-xs">
             <span class="material-symbols-outlined text-[16px] text-primary animate-pulse">schedule</span>
             <span id="liveClock" class="font-bold text-[11px] opacity-80">Loading clock...</span>
+            <?php if (empty($branch_select_mode)): ?>
             <span class="w-px h-4 bg-outline-variant opacity-30 mx-1"></span>
             <button onclick="openHotkeysModal()" class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors bg-transparent border-0 cursor-pointer p-0" title="Keyboard Shortcuts">
                 <span class="material-symbols-outlined text-[14px]">info</span>
             </button>
+            <?php endif; ?>
         </div>
 
+        <?php if (empty($branch_select_mode)): ?>
         <div class="pos-search relative w-60 xl:w-72">
             <form action="<?= url('') ?>" method="GET" class="mb-0">
                 <input type="hidden" name="route" value="pos">
@@ -375,6 +396,7 @@ $posProfilePhoto=$posProfilePhoto?get_user_avatar($posProfilePhoto,$posProfileNa
         </div>
 
         <div class="h-8 w-px bg-outline-variant opacity-40 mx-2"></div>
+        <?php endif; ?>
 
         <div class="flex items-center gap-sm pl-2">
             <div class="pos-user-avatar w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs" title="<?= htmlspecialchars($posProfileName,ENT_QUOTES) ?>"><span><?= htmlspecialchars(mb_strtoupper(mb_substr($posProfileName,0,2)),ENT_QUOTES) ?></span><?php if($posProfilePhoto): ?><img src="<?= htmlspecialchars($posProfilePhoto,ENT_QUOTES) ?>" alt="<?= htmlspecialchars($posProfileName.' profile photo',ENT_QUOTES) ?>" width="32" height="32" onerror="this.remove()" decoding="async"><?php endif; ?></div>

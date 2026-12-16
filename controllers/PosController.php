@@ -31,7 +31,13 @@ class PosController {
         if ($is_admin) {
             if (isset($_GET['select_branch'])) {
                 $bid = intval($_GET['select_branch']);
-                if (!User::can_access_branch($_SESSION['user']['id'],$bid)) access_denied('This POS branch is not assigned to your account.');
+                if (!User::can_access_branch($_SESSION['user']['id'],$bid)) {
+                    http_response_code(403);
+                    $status = 403;
+                    $message = 'This POS branch is not assigned to your account.';
+                    require __DIR__ . '/../views/errors/access_denied.php';
+                    exit;
+                }
                 require_once __DIR__.'/../models/CashShift.php';
                 if(CashShift::posIntegrated()) {
                     $drawer=RecipeInventory::rows('SELECT branch_id FROM cash_shifts WHERE active_cashier=?','i',[(int)$_SESSION['user']['id']]);
@@ -65,7 +71,14 @@ class PosController {
 
         require_once __DIR__.'/../models/CashierSchedule.php';
         try { CashierSchedule::assertAccess((int)$_SESSION['user']['id'],(int)($_SESSION['pos_branch_id'] ?? 0)); }
-        catch (DomainException $e) { unset($_SESSION['pos_pin_verified'],$_SESSION['pos_entry_grant']); access_denied($e->getMessage()); return; }
+        catch (DomainException $e) {
+            unset($_SESSION['pos_pin_verified'],$_SESSION['pos_entry_grant']);
+            http_response_code(403);
+            $status = 403;
+            $message = $e->getMessage();
+            require __DIR__ . '/../views/errors/access_denied.php';
+            exit;
+        }
         // A PIN grant is consumed once. Internal filters use a short-lived one-use navigation cookie.
         $continuation=$_COOKIE['pos_navigation'] ?? '';
         $internal=is_string($continuation) && !empty($_SESSION['pos_navigation']) && hash_equals($_SESSION['pos_navigation'],$continuation);

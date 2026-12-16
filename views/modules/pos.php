@@ -17,7 +17,7 @@ if (!isset($active_branch_id)) {
     $active_branch_id = $_SESSION['pos_branch_id'] ?? ($_SESSION['user']['branch_id'] ?? null);
 }
 
-$is_admin = User::has_all_branch_access($_SESSION['user']['id']);
+$is_admin = User::can_select_branch($_SESSION['user']['id']);
 
 // ── PIN Verification Mode ────────────────────────────────────────
 if (!empty($require_pin)):
@@ -234,44 +234,125 @@ ob_start();
 
 // ── Branch Selection Mode (Admin without terminal) ──────────────
 if (!empty($branch_select_mode)):
+$branch_count = count($branches ?? []);
+$grid_max_w = $branch_count >= 4 ? 'max-w-5xl' : ($branch_count >= 3 ? 'max-w-4xl' : 'max-w-2xl');
+$grid_cols = $branch_count >= 4
+    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+    : ($branch_count >= 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2');
 ?>
-<main class="pos-branch-selector flex-grow flex items-center justify-center h-full overflow-hidden bg-background">
-    <div class="w-full max-w-2xl mx-auto px-6 py-8">
-        <div class="text-center mb-10">
-            <div class="w-16 h-16 rounded-2xl product-count-badge flex items-center justify-center text-white shadow-lg mx-auto mb-5">
-                <span class="material-symbols-outlined text-3xl font-bold">hub</span>
-            </div>
-            <h1 class="font-extrabold text-2xl text-on-surface m-0 font-headline-md"><?= htmlspecialchars($store_name ?? 'POS System') ?></h1>
-            <p class="text-sm text-on-surface-variant opacity-70 mt-2 mb-0">Select a POS terminal to initialize this session.</p>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <?php if (empty($branches)): ?>
-                <div class="col-span-full text-center py-12 opacity-60">
-                    <span class="material-symbols-outlined text-4xl text-on-surface-variant block mb-3">warning</span>
-                    <p class="font-bold text-sm text-on-surface-variant">No active branches found.</p>
-                    <p class="text-xs text-on-surface-variant opacity-60">Contact your administrator to set up branches.</p>
+<main class="pos-branch-selector flex-1 min-h-0 overflow-y-auto bg-background">
+    <div class="min-h-full flex flex-col items-center justify-start sm:justify-center px-4 sm:px-6 py-6 sm:py-10">
+        <div class="w-full <?= $grid_max_w ?> mx-auto">
+            <div class="text-center mb-6 sm:mb-8">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold uppercase tracking-wider mb-3">
+                    <span class="material-symbols-outlined text-[15px]">hub</span>
+                    <span>POS Terminal Setup</span>
                 </div>
-            <?php else: ?>
-                <?php foreach ($branches as $branch): ?>
-                    <a href="<?= url('?route=pos&select_branch=' . (int)$branch['id']) ?>" class="group block bg-surface-container-lowest rounded-2xl border-2 border-outline-variant/30 p-6 text-center text-decoration-none hover:border-primary hover:bg-primary-fixed-dim/10 transition-all duration-300 hover:shadow-[0_8px_25px_-5px_rgba(182,14,61,0.12)]">
-                        <div class="w-14 h-14 rounded-2xl bg-primary-fixed-dim/30 flex items-center justify-center mx-auto mb-4 group-hover:bg-primary-fixed-dim transition-all duration-300">
-                            <span class="material-symbols-outlined text-3xl text-primary">storefront</span>
-                        </div>
-                        <h3 class="font-bold text-base text-on-surface mb-1 font-headline-md group-hover:text-primary transition-colors"><?= htmlspecialchars($branch['name']) ?></h3>
-                        <p class="text-xs text-on-surface-variant opacity-60 mb-0">Activate this terminal</p>
-                        <div class="mt-4 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary opacity-0 group-hover:opacity-100 transition-all duration-300">
-                            <span>Launch POS</span>
-                            <span class="material-symbols-outlined text-[14px] font-bold">arrow_forward</span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
+                <div class="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center shadow-lg shadow-primary/20 mx-auto mb-3">
+                    <span class="material-symbols-outlined text-3xl font-bold">storefront</span>
+                </div>
+                <h1 class="font-extrabold text-2xl sm:text-3xl text-on-surface m-0 font-headline-md tracking-tight"><?= htmlspecialchars($store_name ?? 'POS System') ?></h1>
+                <p class="text-sm text-on-surface-variant mt-1.5 mb-0">Select an active branch below to initialize your POS register session.</p>
+                <?php if ($branch_count > 0): ?>
+                    <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-outline-variant text-[11px] font-semibold text-on-surface-variant shadow-xs">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <?= $branch_count ?> Active <?= $branch_count === 1 ? 'Branch' : 'Branches' ?> Available
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($branch_count >= 5): ?>
+            <div class="max-w-md mx-auto mb-6">
+                <div class="relative">
+                    <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[19px]">search</span>
+                    <input type="search" id="posBranchSearch" autocomplete="off"
+                           placeholder="Search branch name or location..."
+                           aria-label="Search branches"
+                           class="w-full bg-white border border-outline-variant rounded-xl pl-10 pr-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 shadow-xs transition-all"/>
+                </div>
+            </div>
             <?php endif; ?>
-        </div>
-        <div class="text-center mt-10">
-            <p class="text-[10px] text-on-surface-variant opacity-40">Administrator access · MultiPOS Terminal Selection</p>
+
+            <div class="grid <?= $grid_cols ?> gap-4" id="posBranchGrid">
+                <?php if (empty($branches)): ?>
+                    <div class="col-span-full bg-white rounded-2xl border border-outline-variant p-10 text-center shadow-sm">
+                        <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                            <span class="material-symbols-outlined text-3xl">warning</span>
+                        </div>
+                        <p class="font-bold text-base text-on-surface mb-1">No active branches found</p>
+                        <p class="text-xs text-on-surface-variant mb-4">Contact your administrator to assign or activate a branch for your account.</p>
+                        <?php if (User::has_permission($_SESSION['user']['id'], 'view_dashboard')): ?>
+                            <a href="<?= url('?route=dashboard') ?>" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold text-decoration-none hover:bg-secondary transition-colors">
+                                <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+                                <span>Back to Dashboard</span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($branches as $branch):
+                        $branchSearchText = strtolower(trim(($branch['name'] ?? '') . ' ' . ($branch['address'] ?? '')));
+                    ?>
+                        <a href="<?= url('?route=pos&select_branch=' . (int)$branch['id']) ?>"
+                           data-branch-search="<?= htmlspecialchars($branchSearchText, ENT_QUOTES, 'UTF-8') ?>"
+                           class="pos-branch-card group flex flex-col justify-between bg-white rounded-2xl border border-outline-variant p-5 text-decoration-none transition-all duration-200 hover:border-primary hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/10">
+                            <div>
+                                <div class="flex items-start justify-between gap-3 mb-3.5">
+                                    <div class="w-11 h-11 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
+                                        <span class="material-symbols-outlined text-[22px]">storefront</span>
+                                    </div>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Active
+                                    </span>
+                                </div>
+                                <h3 class="font-bold text-base text-on-surface mb-1 font-headline-md group-hover:text-primary transition-colors"><?= htmlspecialchars($branch['name']) ?></h3>
+                                <p class="text-xs text-on-surface-variant line-clamp-2 mb-0">
+                                    <?= !empty($branch['address']) ? htmlspecialchars($branch['address']) : 'Ready to open POS register session' ?>
+                                </p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-outline-variant/60 flex items-center justify-between text-xs font-bold text-primary">
+                                <span>Launch POS</span>
+                                <span class="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1">arrow_forward</span>
+                            </div>
+                        </a>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+
+            <div id="posBranchEmptySearch" class="hidden bg-white rounded-2xl border border-outline-variant p-8 text-center mt-4">
+                <span class="material-symbols-outlined text-3xl text-on-surface-variant opacity-50 block mb-2">search_off</span>
+                <p class="font-bold text-sm text-on-surface mb-1">No matching branches</p>
+                <p class="text-xs text-on-surface-variant m-0">Try another branch name or clear your search.</p>
+            </div>
+
+            <div class="text-center mt-7">
+                <p class="text-[11px] font-medium text-on-surface-variant opacity-70 m-0">Administrator access &middot; MultiPOS Terminal Selection</p>
+            </div>
         </div>
     </div>
 </main>
+<script>
+(function () {
+    const input = document.getElementById('posBranchSearch');
+    const grid = document.getElementById('posBranchGrid');
+    const empty = document.getElementById('posBranchEmptySearch');
+    if (!input || !grid) return;
+    const cards = Array.from(grid.querySelectorAll('.pos-branch-card'));
+    input.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        let visible = 0;
+        cards.forEach(function (card) {
+            const hay = card.getAttribute('data-branch-search') || '';
+            const match = !q || hay.indexOf(q) !== -1;
+            card.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        if (empty) empty.classList.toggle('hidden', visible > 0);
+    });
+})();
+</script>
 <?php
 $content = ob_get_clean();
 require __DIR__ . '/../layouts/pos_layout.php';
